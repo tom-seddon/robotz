@@ -23,7 +23,7 @@ bootable using SHIFT+BREAK.
 
 # Instructions
 
-/(largely the original README, with BBC Micro tweaks)/
+_(largely the original README, with BBC Micro tweaks)_
 
 ## STORY
 
