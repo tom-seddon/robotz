@@ -19,7 +19,7 @@ def main(out):
     name = f'robotz-{version.version()}'
     if (Root / 'build/version.txt').read_text().strip() != version.version():
         sys.exit('The disc was built from something else: make it again')
-    files = {f'{name}.ssd': (Root / 'build/robotz.ssd').read_bytes()}       # (what's in it: a README's to come)
+    files = {f'{name}.ssd': (Root / 'build/robotz.ssd').read_bytes()}
 
     out.mkdir(parents=True, exist_ok=True)
     zipped = out / f'{name}.zip'

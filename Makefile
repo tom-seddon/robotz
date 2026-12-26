@@ -88,9 +88,9 @@ $(GAME)/constants.6502: tools/export.py tools/titles.py tools/sounds.py tools/st
 # The disc says which commit it's from, so there's another that doesn't, build/plain.ssd, to compare with other machines'.
 build/version.txt: always | $(VENV)
 	@$(PY) tools/version.py $@
-build/plain.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
+build/plain.ssd: $(wildcard src/*.6502) docs/disk_readme.txt $(GAME)/constants.6502 $(BARON)
 	$(BARON) --opt 2 --title ROBOTZ -D 'Version="00000000-0000-00000"' -o $@ src/boot.6502 src/robotz.6502
-build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 build/version.txt $(BARON)
+build/robotz.ssd: $(wildcard src/*.6502) docs/disk_readme.txt $(GAME)/constants.6502 build/version.txt $(BARON)
 	$(BARON) -v --opt 2 --title ROBOTZ -D "Version=\"$$(cat build/version.txt)\"" --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
 	@grep -a '^Art:' build/robotz.lst
 

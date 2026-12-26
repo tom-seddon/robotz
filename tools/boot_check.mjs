@@ -3,16 +3,35 @@
 //   node tools/boot_check.mjs
 //
 // From memory full of rubbish, on each machine. Then what a fast disc does, and what's shown when it can't load: with no
-// sideways RAM, with a file missing, and with ESCAPE (on a Master: a B's DFS takes no notice of it).
+// sideways RAM, with a file missing, and with ESCAPE (on a Master: a B's DFS takes no notice of it). And README, with *TYPE.
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { MachineSession } from "jsbeeb/machine-session";
 import { BBC } from "jsbeeb/src/keymap.js";
 import { boot, picture, runPart, symbols } from "./jsbeeb.mjs";
 
 const Disc = process.env.DISC || "build/robotz.ssd", Symbols = process.env.SYMBOLS || "build/robotz.json";
 const Models = ["B-DFS1.2", "B1770", "Master"], ScreenBase = 0x4180, FirstPage = 51;
 
+// *TYPE README: what's printed is docs/disk_readme.txt, and it fits MODE 7
+async function readme(model) {
+    const wrong = [], expect = (what, have, want) => { if (have !== want) wrong.push({ model, how: "readme", what, have, want }); };
+    const s = new MachineSession(model), cpu = s.processor, text = readFileSync("docs/disk_readme.txt", "latin1");
+    await s.initialise(), await s.boot(), s.loadDisc(Disc);
+    let printed = "";
+    s.processor.debugInstruction.add((pc) => { if (pc === cpu.peekmem(0x20e) + 256 * cpu.peekmem(0x20f)) printed += String.fromCharCode(cpu.a); });
+    await s.type("*TYPE README"), await s.runFrames(1000);
+    expect("the text", printed.includes(text.replaceAll("\n", "\n\r")), true);
+    expect("lines too long for MODE 7", text.split("\n").filter((l) => l.length > 39).length, 0);
+    expect("characters it hasn't got, or tabs, which a Master shows as |I", text.replace(/[\n -~]/g, ""), "");
+    const files = [...Array(readFileSync(Disc)[0x105] / 8).keys()].map((i) => readFileSync(Disc).subarray(8 + i * 8, 16 + i * 8).toString("latin1", 0, 7).trim());
+    expect("the files, from the last on the disc", files.join(), "README,MAIN,LOW,CODE,ART,!BOOT");
+    if (process.env.SHOTS) writeFileSync(`build/shot-readme-${model}.png`, await s.screenshot());
+    return { wrong, times: {} };
+}
+
 async function part(model, how) {
+    if (how === "readme") return readme(model);
     const wrong = [], expect = (what, have, want) => { if (have !== want) wrong.push({ model, how, what, have, want }); };
     let disc = Disc;
     if (how === "missing") {                        // LOW's called LOX
@@ -22,6 +41,7 @@ async function part(model, how) {
         writeFileSync(disc = `build/missing-${model}.ssd`, image);
     }
     const s = await boot(model, disc), at = symbols(Symbols), cpu = s.processor, peek = (a) => cpu.peekmem(a);
+    const drive = cpu.fdc.drives[0], tracks = [];           // where its head's been
     const now = () => cpu.cycleSeconds + cpu.currentCycles / 2000000, times = {};
     if (how === "none") cpu.model.swram.fill(false);
     let seed = 1;
@@ -31,6 +51,7 @@ async function part(model, how) {
     const Stages = ["boot", "boot.shown", "load_game.run", "entry", "entry.timed", "main", "titles", "titles.second"];
     let stage = 0;
     cpu.debugInstruction.add((pc) => {
+        if (stage && !("main" in times) && drive.track !== tracks.at(-1)) tracks.push(drive.track);
         if (pc !== at[Stages[stage]]) return;
         times[Stages[stage++]] = now();
         if (pc === at.entry && how === "fast") s.writeMemory(0x292, Array(10).fill(0));         // the OS's TIME, both of it
@@ -65,6 +86,8 @@ async function part(model, how) {
         await s.runFrames(1);
         if (!("titles.second" in times) && !same(first, await picture(s))) changed++;
     }
+    expect("tracks gone back over as it loads", tracks.filter((t, i) => i && t !== tracks[i - 1] + 1).length, 0);
+    expect("tracks seen", tracks.length > 5, true);
     expect("bytes of the page wrong as it loads", bytes, 0);
     expect("frames that looked different as it loads", changed, 0);
     expect("frames with it up, enough", (times["titles.second"] - times["boot.shown"]) * 50 >= FirstPage - 1, true);
@@ -86,7 +109,7 @@ if (process.argv[2]) {
     console.log("RESULT " + JSON.stringify(await part(process.argv[2], process.argv[3])));
     process.exit(0);
 }
-const jobs = Models.flatMap((m) => ["load", "missing", ...(m === "B1770" ? [] : ["none", "fast"]), ...(m === "Master" ? ["escape"] : [])].map((how) => [m, how]));
+const jobs = Models.flatMap((m) => ["load", "missing", "readme", ...(m === "B1770" ? [] : ["none", "fast"]), ...(m === "Master" ? ["escape"] : [])].map((how) => [m, how]));
 const results = await Promise.all(jobs.map(async ([model, how]) => {
     const { stdout, failed } = await runPart(import.meta.url, model, how);
     const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
@@ -95,6 +118,6 @@ const results = await Promise.all(jobs.map(async ([model, how]) => {
 const wrong = results.flatMap((r) => r.wrong);
 const took = jobs.map(([m, how], i) => [m, how, results[i].times]).filter(([, how]) => how === "load")
     .map(([m, , t]) => `${m} ${(t["boot.shown"] - t.boot).toFixed(2)} and ${(t["titles.second"] - t.boot).toFixed(2)}`).join(", ");
-console.log(`${wrong.length ? "WRONG" : "ok   "} the loading: the first page is up throughout, and the game carries on from it; its errors can be read. Seconds from !BOOT to the page and to the logo: ${took}`);
+console.log(`${wrong.length ? "WRONG" : "ok   "} the loading: the first page is up throughout, and the game carries on from it; its errors can be read, and so can README. Seconds from !BOOT to the page and to the logo: ${took}`);
 for (const w of wrong.slice(0, 12)) console.log("     ", JSON.stringify(w));
 process.exitCode = wrong.length ? 1 : 0;

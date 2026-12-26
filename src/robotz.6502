@@ -77,4 +77,12 @@ INCLUDE "game.6502"
 .mainend
 ENDSECTION
 
+\\ For *TYPE, with the BBC's line ends. The last on the disc, so that there's no seeking past it.
+
+FUNCTION for_type(text) = text + (13-10)*(text == 10)
+
+SECTION Readme, org = LoadAddr, load = &FFFF0000+LoadAddr, filename = "README", transform = "for_type"
+    INCBIN "../docs/disk_readme.txt"
+ENDSECTION
+
 PRINT "Art: ", &C000-tilesend, " bytes free. Code: ", LowOrg-codeend, " free. Main RAM: code to &", ~PackedStatus, ", all to &", ~mainend, ", ", LoaderOrg-mainend, " free"

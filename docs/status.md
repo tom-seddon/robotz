@@ -23,8 +23,7 @@ releases, and is only ever fast-forwarded to `main`.
    ST's and then ours.
 3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18, 23 and 27 to 29). Tom's been told of
    them all and hasn't objected.
-4. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
-5. A real release, when Tom asks: the CI part of `docs/building.md` says how.
+4. A real release, when Tom asks: the CI part of `docs/building.md` says how.
 
 ## Working with Tom
 
