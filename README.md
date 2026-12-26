@@ -12,7 +12,7 @@ BBC Micro port by Claude Code, with occasional input from Tom Seddon.
 - 32 KB free sideways RAM
 
 Get the latest version from the releases page:
-https://github.com/tom-seddon/robotz/releases
+https://github.com/tom-seddon/robotz/releases/latest
 
 Click the "Play it in your browser" link to do exactly that straight
 away, thanks to the excellent jsbeeb emulator.
