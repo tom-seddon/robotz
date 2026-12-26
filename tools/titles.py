@@ -2,9 +2,10 @@
 
 Usage: titles.py OUT.png      each page, the ST's beside ours
 
-Lines and lettering are solid, by a table from the ST's colours: dithered, they look busy. The robot's shading is dithered,
-as the ST's own is. The logo goes from white to blue to red by whole lines, over more lines than the ST's does; and the badge
-is drawn afresh, as it's too small for its shading to survive.
+Lines and lettering are solid: dithered, they look busy. PROJECT, its badge and the border are blue with a white edge. The ST
+draws each of its letters as a stroke with two outlines, which run together in 4 colours, so only the stroke's kept; and the
+badge is drawn afresh, as it's too small for its shading to survive. The robot's shading is dithered, as the ST's own is. The
+logo goes from white to blue to red by whole lines, over more lines than the ST's does.
 """
 import sys
 
@@ -14,7 +15,7 @@ import stgfx
 
 Black, Blue, Red, White = range(4)                          # logical colours
 # The ST's: 1 bright orange, 2-3 blues, 4-7 orange to dark red, 8-15 dark purple to white
-Lines = np.array([0, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 3, 3, 3, 3])
+Heading = np.array([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3])     # HIGH SCORE's: only purples
 # The robot's: two of ours, and how many sixteenths of the second. Purples from blue to white, oranges in red
 Ramps = {4: (0, 2, 12), 5: (0, 2, 10), 6: (0, 2, 8), 7: (0, 2, 4), 8: (0, 1, 4), 9: (0, 1, 8), 10: (1, 1, 0), 11: (1, 3, 4),
          12: (1, 3, 8), 13: (1, 3, 12), 14: (3, 3, 0), 15: (3, 3, 0)}
@@ -56,6 +57,36 @@ def robot(picture):
     return made
 
 
+def spread(mask, corners=True):
+    """The mask and what's next to it."""
+    wide = np.pad(mask, 1)
+    around = [(j, i) for j in (-1, 0, 1) for i in (-1, 0, 1) if corners or not (j and i)]
+    return np.any([np.roll(wide, by, (0, 1)) for by in around], 0)[1:-1, 1:-1]
+
+
+def edged(mask):
+    """White where it's next to something else, and blue inside."""
+    return np.where(mask, np.where(spread(~mask), White, Blue), Black)
+
+
+def project(picture, made):
+    """PROJECT and its badge, blue with a white edge. `picture` starts with the badge's top line."""
+    letters = np.s_[1:31, 70:211]
+    ours = picture[letters]
+    inside = ~next(areas(np.pad(ours > 0, 1)))[1:-1, 1:-1]  # the letters, with their holes
+    for _ in range(2):                                      # without the outer outline, and the dark line in that
+        inside = ~spread(~inside, corners=False)
+    dark, strokes = inside & (ours >= 7), np.zeros(ours.shape, bool)
+    for area in areas(dark):
+        if dark[area][0] and area.sum() > 60:
+            strokes |= area
+    # what's under 3 pixels wide is only the gaps in letters
+    whole = np.all([np.roll(strokes, (-j, -i), (0, 1)) for j in range(2) for i in range(3)], 0)
+    strokes = np.any([np.roll(whole, (j, i), (0, 1)) for j in range(2) for i in range(3)], 0)
+    made[letters] = np.where(strokes, Blue, np.where(spread(strokes), White, Black))
+    badge(picture, made)
+
+
 def badge(picture, made):
     """The X in its circle, 35 pixels by 33 lines, at the right of the maker's name. `picture` starts with its line."""
     y, x = np.indices((33, 35)) - np.array([16, 17])[:, None, None]
@@ -91,9 +122,13 @@ def pages(original):
     """The title and the credits, 320 x 200 logical colours."""
     first, second = st_pages(original)
     y, x = np.indices(first.shape)
-    lines = (y < 39) | (x < 12) | (x >= 308) | ((y >= 164) & (y < 169) & ((x < 72) | (x >= 231)))
-    title = np.where(lines, Lines[first], robot(np.where(lines, 0, first)))
-    badge(first, title)
+    top, presents = y < 39, (y >= 33) & (y < 39) & (x >= 130) & (x < 179)
+    lines = top | (x < 12) | (x >= 308) | ((y >= 164) & (y < 169) & ((x < 72) | (x >= 231)))
+    border = lines & (first > 0) & ~presents
+    border[:33, 70:250] = False                             # PROJECT and its badge
+    title = np.where(lines, edged(border), robot(first))
+    title[presents & (first > 0)] = White
+    project(first, title)
 
     # the logo's what's outlined in bright orange and isn't the first page's
     changed = second != first
@@ -108,10 +143,10 @@ def pages(original):
 def scores(original):
     """The high scores' heading, 18 lines, and foot, 36."""
     head, foot = original.picture(stgfx.ScoresHead, 320, 18), original.picture(stgfx.ScoresFoot, 320, 36)
-    made = Lines[foot]
-    top = np.flatnonzero((foot[:, 209:] > 0).any(1))[0]
-    badge(foot[top:], made[top:])
-    return Lines[head], made
+    made = np.zeros(foot.shape, int)
+    top = np.flatnonzero((foot[:, 212:] > 0).any(1))[0]
+    project(foot[top:], made[top:])
+    return Heading[head], made
 
 
 def main():
