@@ -95,5 +95,5 @@ make nothing but ask Ninja, and a fresh clone.
 Decision 5 wants it, and nothing's written. What seems right: one workflow, on `ubuntu-24.04` and `macos-latest`, with
 `actions/checkout` and `submodules: recursive`; `actions/setup-python` (3.12 or later) and `actions/setup-node` (24); the packages
 above, or Homebrew's `ninja` and `sdl2`; `make -j3 check`; the disc kept as an artifact; and the two systems' discs compared.
-`build/hatari` is worth caching by its submodule's commit. `orig/` has a TOS ROM image in it, so ask Tom before the
-repository's made public.
+`build/hatari` is worth caching by its submodule's commit. The repository's public, so its
+minutes are free, and its logs and artifacts can be seen by anybody.
