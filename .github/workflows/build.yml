@@ -7,8 +7,7 @@
 name: Build
 
 on:
-  push:
-    paths-ignore: ['docs/**', '**.md']
+  push:                                 # (no paths-ignore: it'd skip a release whose last commit is only notes)
   workflow_dispatch:
 
 permissions:

@@ -95,7 +95,7 @@ make nothing but ask Ninja, and a fresh clone.
 
 `.github/workflows/build.yml` builds the game's disc on Ubuntu 24.04 at each push, and keeps it, zipped, as an artifact. **It doesn't run
 the checks** (decision 24): run `make -j2 check` before pushing. So it needs no Hatari or Node, and fetches only the two
-submodules that the disc does. A push that only changes `docs/` or a `.md` starts nothing, and a new push stops the last one's.
+submodules that the disc does. A new push stops the last one's.
 
 The zip and the disc in it are named by their commit, `robotz-YYYYMMDD-HHMM-xxxxx`: the time in UTC, then 5 digits of the hash
 (decision 25). `make release` (`tools/release.py`) makes the same here, in `dist/`, with an `m` on the end if the tree has changes.
