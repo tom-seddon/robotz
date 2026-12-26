@@ -5,7 +5,7 @@
 // Holds the keys that the ST's stick was given, frame for frame, and compares the table at every frame waited for, and when
 // each game started. A name that the ST's stick picked is typed here instead: first at random, with DELETE and keys that
 // shouldn't count, compared every frame with what should be there, and then the ST's name, so that the tables stay the same.
-// Then the pages, the cursor, the joystick, giving up, and the cheat, on a B and a Master.
+// Then the pages, the cursor, the joystick, giving up, pausing, and the cheat, on a B and a Master.
 
 import { readFileSync } from "node:fs";
 import { BBC } from "jsbeeb/src/keymap.js";
@@ -13,7 +13,7 @@ import { boot, runPart, symbols } from "./jsbeeb.mjs";
 
 const Disc = process.env.DISC || "build/robotz.ssd", Symbols = process.env.SYMBOLS || "build/robotz.json";
 const { runs, pages } = JSON.parse(readFileSync("build/game/front.json"));
-const Keys = { left: [1, 6], right: [2, 4], fire: [9, 4], up: [8, 4], down: [8, 6], escape: [0, 7], q: [0, 1], l: [6, 5] };
+const Keys = { left: [1, 6], right: [2, 4], fire: [9, 4], up: [8, 4], down: [8, 6], escape: [0, 7], p: [7, 3], q: [0, 1], l: [6, 5] };
 const Words = [[4, 6], [2, 2], [3, 3], [3, 2], [2, 6], [7, 3], [3, 3], [2, 2], [1, 5], [6, 5], [2, 2], [4, 4]];   // BERT PRESLEY
 const ScreenBase = 0x4180;
 
@@ -138,6 +138,47 @@ async function rest(model) {
         press(false);
         await s.runFrames(40);
     };
+    // Pause with a sound going: silence, and nothing moves, on the screen or in memory; then all of it carries on from there
+    const level = [15, 15, 15, 15], hear = cpu.soundChip.poke.bind(cpu.soundChip);
+    let heard = 0, after = [];
+    cpu.soundChip.poke = (v) => { heard++; if ((v & 0x90) === 0x90) level[v >> 5 & 3] = v & 15; return hear(v); };
+    cpu.debugInstruction.add((pc) => { if (pc === at["main.stickread"]) after.push(peek("stick") & 15); });
+    const Sounding = ["sound", "sounding", "chipleft", "chipat"], Moving = ["due", "vsyncs", "stick", "axes", "pwas"];
+    const still = () => {                                   // all of it but the stack, and what a frame always changes
+        const ram = Buffer.from([...Array(0x8000).keys()].map((a) => (a >= 0x100 && a < 0x200 || a === 0xfc ? 0 : cpu.peekmem(a))));
+        for (const name of Moving) ram[at[name]] = 0;
+        ram[at.axes + 1] = 0;
+        return ram;
+    };
+    const pausing = async (what, before) => {
+        const say = (part, have, want) => expect(`pause ${what}: ${part}`, have, want);
+        const then = await before?.();
+        s.writeMemory(at.sound, [3]), s.writeMemory(at.sounding, [peek("SoundLength", 3)]);
+        s.writeMemory(at.chipat, [peek("SoundLo", 3), peek("SoundHi", 3)]), s.writeMemory(at.chipleft, [peek("SoundLength", 3) + 1]);
+        s.writeMemory(at.dying, [0]);
+        await s.runFrames(4);
+        say("there's a sound to stop", level.some((v) => v < 15), true);
+        hold(Keys.p, true), await s.runFrames(3);
+        const was = still(), sound = Sounding.map((n) => peek(n)).join(), late = peek("late");
+        say("silence", level.join(), "15,15,15,15");
+        heard = 0, after = [];
+        for (let i = 0; i < 60; i++) {
+            if (i === 30) hold(Keys.p, false);              // (held down, it's one press)
+            await s.runFrames(1);
+            if (i % 10 === 9) say(`bytes changed by frame ${i}`, still().reduce((n, v, a) => n + (v !== was[a]), 0), 0);
+        }
+        say("writes to the chip", heard, 0);
+        say("passes played", after.length, 0);
+        const left = peek("chipleft"), passes = peek("passes");
+        say("the sound's place", Sounding.map((n) => peek(n)).join(), sound);
+        hold(Keys.p, true), await s.runFrames(12);
+        const played = peek("passes") - passes & 255;
+        say("passes in the 12 frames after, P still down", played >= 10 && played <= 12, true);
+        say("the sound's carried on, a frame a pass", peek("sound") === 3 ? left - peek("chipleft") : played, played);
+        say("passes late", peek("late"), late);
+        hold(Keys.p, false), await s.runFrames(3);
+        then?.();
+    };
     await start((on) => cpu.sysvia.setJoystickButton(0, on));
     expect("joystick", peek("joystick"), 1);
     for (const [across, down, want, what] of [[0xffff, 0x8000, 4, "left"], [0, 0x8000, 8, "right"], [0x8000, 0xffff, 1, "up"],
@@ -146,6 +187,11 @@ async function rest(model) {
         await s.runFrames(5);
         expect(`joystick ${what}`, ways, want);
     }
+    axes[0] = axes[1] = 0x8000;
+    await pausing("with a joystick", async () => {
+        axes[0] = 0xffff, axes[1] = 0x8000;                 // left, the whole time: never up, though they share an ADC
+        return () => expect("the joystick's ways after a pause", [...new Set(after)].join(), "4");
+    });
     axes[0] = axes[1] = 0x8000;
     hold(Keys.q, true), await s.runFrames(5), hold(Keys.q, false);
     expect("Q does nothing", peek("front"), 0);
@@ -172,11 +218,18 @@ async function rest(model) {
     axes[0] = 0xffff;
     await s.runFrames(5);
     expect("an idle joystick's ways", ways, 0);
+    await pausing("by the keys");
+    hold(Keys.p, true), await s.runFrames(4), hold(Keys.p, false), await s.runFrames(4);
+    hold(Keys.escape, true), await s.runFrames(5), hold(Keys.escape, false);
+    expect("ESCAPE gives up from a pause", peek("front"), 1);
+    await s.runFrames(80);
+    await start((on) => hold(Keys.fire, on));
     for (const key of Words) hold(key, true), await s.runFrames(4), hold(key, false), await s.runFrames(2);
     expect("the cheat", peek("cheat"), 1);
-    const level = peek("level");
+    await pausing("with the cheat on");
+    const was = peek("level");
     hold(Keys.l, true), await s.runFrames(5), hold(Keys.l, false), await s.runFrames(60);
-    expect("L", peek("level"), level + 1);
+    expect("L", peek("level"), was + 1);
     return result;
 }
 
@@ -195,6 +248,6 @@ const results = await Promise.all(jobs.map(async (what) => {
 const sum = (what) => results.reduce((n, r) => n + (r[what] ?? 0), 0), wrong = results.flatMap((r, i) => r.wrong.map((w) => ({ job: jobs[i], ...w })));
 const names = sum("names"), typed = sum("typed");
 const total = runs.reduce((n, r) => n + r.ends.length, 0), good = !wrong.length && sum("ends") === total;
-console.log(`${good ? "ok   " : "WRONG"} the titles: ${sum("ends")} of ${total} ended games' high scores and names the same as the ST's, over ${sum("frames")} frames; ${names} names typed, right at each of ${typed} frames; pages, cursor, joystick, giving up and the cheat, on a B and a Master`);
+console.log(`${good ? "ok   " : "WRONG"} the titles: ${sum("ends")} of ${total} ended games' high scores and names the same as the ST's, over ${sum("frames")} frames; ${names} names typed, right at each of ${typed} frames; pages, cursor, joystick, giving up, pausing and the cheat, on a B and a Master`);
 for (const w of wrong.slice(0, 10)) console.log("     ", JSON.stringify(w));
 process.exitCode = good ? 0 : 1;

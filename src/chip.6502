@@ -22,6 +22,15 @@ ZA_AUTO1 loading                        ; 1: the main loop's busy with a level, 
     RTS
 }
 
+\\ Silence the chip, whatever's playing. The next chip_frame carries on with that.
+
+.chip_quiet
+{
+    LDA #&FF:STA &FE43                  ; as chip_frame
+    LDA #&0B:STA &FE40
+    JMP chip_frame.quiet
+}
+
 \\ Play a frame.
 
 .chip_frame

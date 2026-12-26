@@ -21,6 +21,7 @@ ENDSECTION
 ZA_AUTO1 front                          ; 1: these are on the screen, with one palette all the way down
 ZA_AUTO1 held                           ; 1: fire's been down since it was last used
 ZA_AUTO1 typed                          ; how much of the cheat has been
+ZA_AUTO1 pwas                           ; bit 7: P was down when last looked at
 
 \\ The table there is to start with.
 
@@ -413,7 +414,8 @@ Typing = Letters+2
 .FootPicture
     INCBIN "../build/game/foot.bin"
 
-\\ The keys that aren't for playing: ESCAPE gives up. Typing the ST's words turns the cheat on; then L skips a level.
+\\ The keys that aren't for playing: ESCAPE gives up, and P pauses. Typing the ST's words turns the cheat on; then L skips a
+\\ level. The P in them doesn't pause, if it's the next to type.
 \\
 \\ Outputs:
 \\     A: 0; 1, give up; 2, skip the level. Z set likewise
@@ -421,6 +423,10 @@ Typing = Letters+2
 .other_keys
 {
     LDA #&70:JSR key:BMI quit           ; ESCAPE
+    JSR p_pressed:BPL @+
+    LDA cheat:BNE pause
+    LDX typed:LDA Words,X:CMP #PauseKey:BNE pause
+.@
     LDA cheat:BNE cheating
     LDX typed
     LDA Words,X:JSR key:BPL none
@@ -440,7 +446,23 @@ Typing = Letters+2
     LDA #2
     RTS
 
+.pause                                  ; till P again, or ESCAPE. The sound's kept where it is, as no frame of it's played
+    JSR chip_quiet
+.pauseloop
+    JSR wait_frame
+    JSR read_stick                      ; (or the joystick's across and down would get swapped)
+    LDA #&70:JSR key:BMI quit
+    JSR p_pressed:BPL pauseloop
+    LDA #0
+    RTS
+
+.p_pressed                              ; N set: P's down, and wasn't last time
+    LDA #PauseKey:JSR key
+    TAX:EOR pwas:STX pwas:AND pwas
+    RTS
+
 .Words                                  ; BERT PRESLEY
     EQUB &64, &22, &33, &23, &62, &37, &33, &22, &51, &56, &22, &44
 }
 WordsLength = 12
+PauseKey = &37                          ; P

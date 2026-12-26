@@ -29,7 +29,8 @@ PYTHON3 ?= /opt/local/bin/python3.14
 | Node 24.15 | jsbeeb | not in Ubuntu 24.04's: nodesource, or CI's setup-node | MacPorts or Homebrew |
 
 `build/robotz.ssd` starts with SHIFT+BREAK and needs 32K of sideways RAM, in any two banks. Z X : / walk and RETURN fires,
-or start the game with an analogue joystick's button to play with that. ESCAPE gives up. For a high score,
+or start the game with an analogue joystick's button to play with that. ESCAPE gives up. P pauses, and
+P again carries on. For a high score,
 type up to three letters: DELETE takes the last back, and RETURN ends it.
 
 **The disc needs neither Hatari nor Node**: the original's data comes from unpacking `ROBOTZ.TOS` in Unicorn. Those two

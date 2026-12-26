@@ -1,6 +1,8 @@
 // Play the ST's games (tools/st_rules.py) on the BBC in jsbeeb, with the same controls and random numbers, and compare
 // the whole state after every pass: places, pictures, shots, what's in each cell, score, time, lives, sounds.
 //
+// Every so often P's pressed, and again a few frames later: a pause mustn't change anything.
+//
 // It plays a third of them, from every kind; with ALL=1, all of them.
 //
 // rules_check.mjs MODEL PART is one of the processes that do it.
@@ -46,8 +48,9 @@ async function part(model, share) {
     let openFor = 0;
 
     const mine = games.map((g, i) => [g, i]).filter((_, i) => i % Parts === share);
-    const result = { model, games: 0, passes: 0, wrong: [], most: 0, exits: 0, late: 0 };
-    let game, pass, want, entered, fault, begin = 0;
+    const result = { model, games: 0, passes: 0, wrong: [], most: 0, exits: 0, late: 0, pauses: 0, asked: 0 };
+    let game, pass, want, entered, fault, begin = 0, paused = 0;
+    const P = [7, 3], pauseAt = (n) => n % 100 === 50;
     const now = () => cpu.cycleSeconds * 2000000 + cpu.currentCycles;
     const next = () => {
         [game] = mine.shift() ?? [];
@@ -58,6 +61,11 @@ async function part(model, share) {
         if (pc === at.play) sounds |= 1 << cpu.a;
         else if (pc === at["bonus.counted"]) bonus++;
         else if (pc === at.start_level) started = true;
+        else if (pc === at["other_keys.pause"]) result.pauses++, paused = 0;
+        else if (pc === at["other_keys.pauseloop"]) {
+            if (++paused === 3) s.keyUpRaw(P);
+            else if (paused === 8) s.keyDownRaw(P);
+        }
         else if (pc === at["main.play_pass"]) {
             if (!game || pass < 0) return;
             if (!pass && game.eased === 1) poke("GeneratorHits", 2, 2, 2);  // as st_rules.py's
@@ -85,6 +93,9 @@ async function part(model, share) {
             }
             begin = now();
         } else if (pc === at["main.rulesdone"]) {
+            if (paused >= 8 && ++paused === 12) s.keyUpRaw(P);          // (whatever game it is by then)
+            if (game && pass > 0 && pauseAt(pass) && !started && !peek("finished") && peek("dying") < 5)     // (or the keys aren't looked at)
+                s.keyDownRaw(P), result.asked++;
             if (pass > 0 && !started && bonus === want?.[place.bonus]) result.most = Math.max(result.most, now() - begin);
             if (game && pass < 0) {                     // on to the game's level, by finishing the one before
                 poke("finished", 1), poke("dying", 0), poke("cheat", 0);
@@ -115,8 +126,8 @@ async function main() {
         return line && JSON.parse(line.slice(7));
     }));
     const sum = (what) => results.reduce((n, r) => n + (r?.[what] ?? 0), 0), wrong = results.flatMap((r) => r?.wrong ?? []);
-    const good = results.every(Boolean) && !wrong.length && sum("games") === games.length * Models.length;
-    console.log(`${good ? "ok   " : "WRONG"} the rules: ${sum("games") - wrong.length} of ${games.length} of the ST's games the same throughout, ${sum("passes")} passes, and the open exit's picture right ${sum("exits")} times; ${sum("late")} passes late; the most a pass's rules took, ${Math.max(...results.map((r) => r?.most ?? 0))} cycles`);
+    const good = results.every(Boolean) && !wrong.length && sum("games") === games.length * Models.length && sum("pauses") === sum("asked") && sum("pauses") > 0;
+    console.log(`${good ? "ok   " : "WRONG"} the rules: ${sum("games") - wrong.length} of ${games.length} of the ST's games the same throughout, ${sum("passes")} passes, with ${sum("pauses")} pauses of ${sum("asked")} asked for, and the open exit's picture right ${sum("exits")} times; ${sum("late")} passes late; the most a pass's rules took, ${Math.max(...results.map((r) => r?.most ?? 0))} cycles`);
     for (const w of wrong.slice(0, 12)) console.log(`      level ${w.level}, kind ${w.eased}, pass ${w.pass}: ${w.of} wrong (what, ST's, ours)`, JSON.stringify(w.wrong));
     process.exitCode = good ? 0 : 1;
 }
