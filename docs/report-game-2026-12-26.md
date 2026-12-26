@@ -41,9 +41,3 @@ Decisions 16 to 22 in `docs/decisions.md`. The ones to look at and listen to:
 - **Linux**: nothing's been run there. The sounds are fitted in floating point, so another processor could choose a
   slightly different one, and the disc might not be the same byte for byte. It is the same from a fresh copy here.
 - **Memory**: 954 bytes of main RAM and 4,944 of the second bank are free.
-
-## Branches
-
-| Branch | Merged | Pushed | Published |
-|---|---|---|---|
-| `port` | no | no | no |

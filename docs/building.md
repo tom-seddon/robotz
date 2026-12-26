@@ -53,8 +53,8 @@ Hatari is built without its macOS app, which needs a desktop session and so can'
 
 ## Linux
 
-**It works on Linux**: on 2026-12-26, on Ubuntu 24.04 (x86-64, gcc 13.3, Python 3.12.3, Node 24.23), from a fresh clone of
-`port` too. Every hash is the same as an ARM Mac's, and `check`, `allrules` and `busiest` all pass. Nothing in it needed
+**It works on Linux**: on 2026-12-26, on Ubuntu 24.04 (x86-64, gcc 13.3, Python 3.12.3, Node 24.23), from a fresh clone
+too. Every hash is the same as an ARM Mac's, and `check`, `allrules` and `busiest` all pass. Nothing in it needed
 changing but the checks' time limits. GitHub's runners make the same disc. Not tried: Debian, ARM Linux, or clang.
 
 ### The first run
@@ -100,7 +100,7 @@ submodules that the disc does. A push that only changes `docs/` or a `.md` start
 The zip and the disc in it are named by their commit, `robotz-YYYYMMDD-HHMM-xxxxx`: the time in UTC, then 5 digits of the hash
 (decision 25). `make release` (`tools/release.py`) makes the same here, in `dist/`, with an `m` on the end if the tree has changes.
 
-**A push to the branch `ci-build` makes a release too**, of the same name: `git push origin port:ci-build`, when Tom asks for one.
+**A push to the branch `ci-build` makes a release too**, of the same name: `git push origin main:ci-build`, when Tom asks for one.
 
 It first ran on 2026-12-26, at `21b0dc9`: 21 seconds, and its zip was the same as one made here, byte for byte. **The release step
 hasn't run on GitHub yet**, only here with a stand-in for `gh`. The repository's public, so its logs, artifacts and releases can

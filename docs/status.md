@@ -1,6 +1,6 @@
 # Where it stands: start here
 
-2026-12-26, branch `port`. **The game's complete**: every level, the ST's rules, titles, high scores, sound, keys and an
+2026-12-26. **The game's complete**: every level, the ST's rules, titles, high scores, sound, keys and an
 analogue joystick, at 50 passes a second. `make check` passes all of its 37 checks, on macOS and Linux.
 
 | Where | State |
@@ -13,8 +13,8 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 37 chec
 | GitHub's CI, on Linux | builds the disc at each push; hasn't made a release yet |
 | Building and checking on Linux (x86-64) | works, from a fresh copy too, with the same discs as macOS |
 
-It's at https://github.com/tom-seddon/robotz, which is public. The work's on `port`, which isn't merged: `main` has only the
-original's files.
+It's at https://github.com/tom-seddon/robotz, which is public. Work starts from `main`. `ci-build` is only for making
+releases, and is only ever fast-forwarded to `main`.
 
 ## What's next
 

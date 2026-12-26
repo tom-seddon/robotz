@@ -1,7 +1,7 @@
 # Brief: the rest of the game
 
-Started 2026-12-26, with Tom away for a few hours, from the demo Tom had last seen (this branch's first commit). Tom agreed
-everything in `docs/decisions.md` up to 15, and commits to this branch, `port`, one a finished piece. **Nothing is pushed.**
+Started 2026-12-26, with Tom away for a few hours, from the demo Tom had last seen (`db7b5f1`). Tom agreed
+everything in `docs/decisions.md` up to 15, and commits, one a finished piece. **Nothing is pushed.**
 
 | Step | What | Proof |
 |---|---|---|
