@@ -1,4 +1,4 @@
-## STORY
+# STORY
 
 The deep space exploration ship DARWIN
 8 has been invaded by hostile alien
@@ -23,13 +23,13 @@ careful not to walk into walls or
 barriers as these have been electrified
 and contact with them is fatal.
 
-## HIGH SCORE TABLE
+# HIGH SCORE TABLE
 
 Enter your name using the keyboard.
 Press DELETE to delete a character, and
 RETURN to confirm.
 
-## HINTS 'N TIPS
+# HINTS 'N TIPS
 
 1. The robots shoot and move one at a
 time
@@ -50,7 +50,7 @@ Just remember tips one and three, stay
 calm, employ a little strategy and you
 should be successful.
 
-## CONTROLS
+# CONTROLS
 
 To start the game, press SPACE or
 RETURN if playing on keyboard, or
