@@ -81,7 +81,7 @@ $(IMAGE): tools/st_unpack.py orig/robotz/ROBOTZ.TOS | $(VENV)
 # The game. export.py turns the ST's data into the BBC's, all of it, whenever any of it could have changed.
 
 GAME = build/game
-$(GAME)/constants.6502: tools/export.py tools/sounds.py tools/stgfx.py tools/palettes.py $(IMAGE) build/zx02 | $(VENV)
+$(GAME)/constants.6502: tools/export.py tools/titles.py tools/sounds.py tools/stgfx.py tools/palettes.py $(IMAGE) build/zx02 | $(VENV)
 	$(PY) tools/export.py build/zx02 $(GAME)
 build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
 	$(BARON) -v --opt 2 --title ROBOTZ --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
@@ -135,7 +135,7 @@ busiest: build/robotz.ssd $(GAME)/constants.6502 tools/scenes.py | $(NPM)
 # The games it plays, on the ST's own rules
 $(GAME)/rules.json: tools/st_rules.py tools/scenes.py tools/stgfx.py $(GAME)/constants.6502 $(IMAGE) | $(VENV)
 	$(PY) tools/st_rules.py $@
-$(GAME)/front.json: tools/st_front.py tools/st_rules.py tools/export.py tools/stgfx.py $(GAME)/constants.6502 $(IMAGE) | $(VENV)
+$(GAME)/front.json: tools/st_front.py tools/st_rules.py tools/export.py tools/titles.py tools/stgfx.py $(GAME)/constants.6502 $(IMAGE) | $(VENV)
 	$(PY) tools/st_front.py $@
 
 # The scenes it plays: recorded from the ST in Hatari, and made up

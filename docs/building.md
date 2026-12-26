@@ -6,6 +6,7 @@ make                      # build/robotz.ssd, the game so far, and build/viewer.
 make tools                # Baron, Hatari, the Python packages and jsbeeb: make asks for each as it's needed anyway
 make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 8 seconds
 make allrules             # 126 of the ST's games compared with ours, where check has 42, and 4 with Hatari: 35 seconds
+.venv/bin/python tools/titles.py build/titles.png    # the titles, the ST's beside ours
 make busiest              # 120 more scenes with all there can be at once, for work on the sprites: about 15 seconds
 ```
 
@@ -27,7 +28,7 @@ PYTHON3 ?= /opt/local/bin/python3.14
 | Node 24.15 | jsbeeb | not in Ubuntu 24.04's: nodesource, or CI's setup-node | MacPorts or Homebrew |
 
 `build/robotz.ssd` starts with SHIFT+BREAK and needs 32K of sideways RAM, in any two banks. Z X : / walk and RETURN fires,
-or start the game with an analogue joystick's button to play with that. Q or ESCAPE gives up. For a high score, left and
+or start the game with an analogue joystick's button to play with that. ESCAPE gives up. For a high score, left and
 right pick a letter and fire takes it.
 
 **The disc needs neither Hatari nor Node**: the original's data comes from unpacking `ROBOTZ.TOS` in Unicorn. Those two

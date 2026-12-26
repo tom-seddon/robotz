@@ -4,19 +4,19 @@ Usage: st_front.py OUT      OUT is JSON
 
 Each run is a chain of games that ended with some score. For each, the ST's code goes from the end of the game to the start
 of the next, with a stick that's made up beforehand, and its high scores are noted at every frame it waits for. Its pages
-are here too, from its own pictures in the port's colours.
+are here too, as tools/titles.py makes them.
 """
 import base64
 import json
 import random
 import sys
 
-import numpy as np
 from unicorn import UC_HOOK_CODE
 from unicorn.m68k_const import UC_M68K_REG_PC
 
 import export
 import stgfx
+import titles
 from st_rules import Joystick, Return, Score, Title, Game
 
 Start = 0x108D2                                             # a new game
@@ -67,14 +67,9 @@ def sticks(rng, long):
     return out
 
 
-def pages(front):
-    o, table = stgfx.Original(), export.front_table()
-    y, x = np.indices((200, 320))
-    show = lambda p: base64.b64encode(export.mode1(table[p, y & 3, x & 3]).tobytes()).decode()
-    title = o.picture(stgfx.Title, 320, 200).astype(int)
-    credits = title.copy()
-    credits[32:182] = o.picture(stgfx.Credits, 320, 150)
-    return dict(title=show(title), credits=show(credits))
+def pages():
+    return {name: base64.b64encode(export.mode1(page).tobytes()).decode()
+            for name, page in zip(('title', 'credits'), titles.pages(stgfx.Original()))}
 
 
 def main():
@@ -86,7 +81,7 @@ def main():
         ends += [(rng.choice((0, 150, 151, 200, 301, 449, 500, 501, 999, 12345, 65535, rng.randrange(700))), 0) for _ in range(7)]
         runs.append(dict(first=first, ends=[front.ended(score, sticks(rng, long)) for score, long in ends]))
     with open(sys.argv[1], 'w') as f:
-        json.dump(dict(runs=runs, pages=pages(front)), f)
+        json.dump(dict(runs=runs, pages=pages()), f)
     ends = [e for r in runs for e in r['ends']]
     print(f'{len(ends)} games ended, {sum(len(e["sticks"]) for e in ends)} frames of titles, '
           f'{sum(e["table"][0][1][:24].count(26) > 0 for e in ends)} with a name to enter')

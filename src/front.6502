@@ -374,14 +374,13 @@ ZA_AUTO1 rank, name                     ; the row to draw, and where in Names th
 .FootPicture
     INCBIN "../build/game/foot.bin"
 
-\\ The keys that aren't for playing: Q or ESCAPE gives up. Typing the ST's words turns the cheat on; then L skips a level.
+\\ The keys that aren't for playing: ESCAPE gives up. Typing the ST's words turns the cheat on; then L skips a level.
 \\
 \\ Outputs:
 \\     A: 0; 1, give up; 2, skip the level. Z set likewise
 
 .other_keys
 {
-    LDA #&10:JSR key:BMI quit           ; Q
     LDA #&70:JSR key:BMI quit           ; ESCAPE
     LDA cheat:BNE cheating
     LDX typed

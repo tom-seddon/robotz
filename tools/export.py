@@ -17,6 +17,7 @@ import numpy as np
 import palettes
 import sounds
 import stgfx
+import titles
 
 Chosen = next(o for o in palettes.Options if o.name == 'G')
 Pad = 2
@@ -151,39 +152,20 @@ def digit(original, font, n):
     return mode1(palettes.dither(row, palettes.StatusInks)).T.tobytes()
 
 
-def front_table():
-    """The titles' palette is black, blue, red and white: the ST's purples from blue to white, its oranges in red."""
-    ramps = {1: (2, 2, 0), 2: (0, 1, 8), 4: (0, 2, 12), 5: (0, 2, 10), 6: (0, 2, 8), 7: (0, 2, 4), 8: (0, 1, 4), 9: (0, 1, 8),
-             10: (1, 1, 0), 11: (1, 3, 4), 12: (1, 3, 8), 13: (1, 3, 12), 14: (3, 3, 0), 15: (3, 3, 0)}
-    order = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
-    table = np.zeros((16, 4, 4), np.uint8)
-    for colour, (low, high, sixteenths) in ramps.items():
-        table[colour] = np.where(order < sixteenths, high, low)
-    return table
-
-
 def front(original, packer, where):
     """The titles' pictures, packed as the screen has them, and the high scores' letters."""
     def screen(picture, above=0):
         lines = np.zeros((-(-(above + len(picture)) // 8) * 8, 320), int)
         lines[above:above + len(picture)] = picture
-        y, x = np.indices(lines.shape)
-        return mode1(table[lines, y & 3, x & 3]).reshape(-1, 8, 80).transpose(0, 2, 1).tobytes()
-    table = front_table()
-    title = original.picture(stgfx.Title, 320, 200)
-    credits = np.vstack([original.picture(stgfx.Credits, 320, 150), title[182:184]])    # to the end of a character row
-    for name, picture, above in (('title', title, 0), ('credits', credits, 0),
-                                 ('head', original.picture(stgfx.ScoresHead, 320, 18), 0),
-                                 ('foot', original.picture(stgfx.ScoresFoot, 320, 36), 4)):
+        return mode1(lines).reshape(-1, 8, 80).transpose(0, 2, 1).tobytes()
+    title, credits = titles.pages(original)
+    head, foot = titles.scores(original)
+    changed = credits[titles.LogoTop:titles.LogoTop + 152]  # to the end of a character row
+    for name, picture, above in (('title', title, 0), ('credits', changed, 0), ('head', head, 0), ('foot', foot, 4)):
         (where / f'{name}.bin').write_bytes(pack(packer, screen(picture, above)))
     glyphs = np.stack([original.picture(stgfx.ScoresFonts[0] + 96 * i, 16, 12) for i in range(37)]) > 0
     (where / 'glyphs.bin').write_bytes(np.packbits(glyphs, axis=2).tobytes())
-    y, x = np.indices((12, 4))
-    fonts = np.array([[6, 5, 4, 3, 3, 2, 2, 3, 4, 5, 6, 6], [9, 10, 11, 12, 13, 14, 14, 13, 12, 11, 10, 9]])
-    table[[2, 3, 4, 5]] = 2                                 # solid, to be read: only the faintest lines are dithered
-    table[[8, 9, 10]] = 1
-    table[[12, 13]] = 3
-    (where / 'inks.bin').write_bytes(b''.join(mode1(table[f[y], y & 3, x]).tobytes() for f in fonts))
+    (where / 'inks.bin').write_bytes(mode1(np.repeat(titles.Inks.reshape(-1, 1), 4, axis=1)).tobytes())
 
 
 def equs(name, values, word='EQUB'):

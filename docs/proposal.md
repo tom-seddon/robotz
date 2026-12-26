@@ -12,8 +12,8 @@ The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with everything in:
 | **Bank 1**: sprites and their masks | 11,984 | 32 poses for the player: sideways, each has 4 steps. The masks are whole bytes, for speed |
 | Tiles, and tables | 4,400 | |
 | Free | 0 | |
-| **Bank 2**: the rules, status bar, titles and high scores | 11,440 | 6.8K of that is the titles' pictures, packed |
-| **Free** | **4,944** | |
+| **Bank 2**: the rules, status bar, titles and high scores | 10,952 | 6.3K of that is the titles' pictures, packed, and letters |
+| **Free** | **5,432** | |
 
 | Main RAM, `&0E00`-`&417F` | Bytes | |
 |---|---|---|
@@ -95,13 +95,13 @@ One layer at a time, each on the screen and checked before the next.
 | 4 | Robots, shots, generators, exits | **done**, likewise |
 | 5 | Title, status bar, high scores, game over | **done**: `make check-front` |
 | 6 | Sound | a first draft's in: `make check-sound`. **Done when Tom says it sounds right** |
-| 7 | Real machines, release | |
+| 7 | Real machines, release | a Master 128 plays it well (Tom, 2026-12-26, commit a998a4c); a Model B's to try |
 
 Layers 3 and 4 are checked against the original itself: the same keys and random numbers given to both, and their
 variables compared every pass.
 
 ## 7. What isn't known
 
-- Whether the sprites are as steady on a real machine: that's only been checked in jsbeeb.
+- Whether the sprites are as steady on a real Model B: that's only been checked in jsbeeb.
 - How it looks on a real monitor: blue on black especially, so the viewer is worth trying on one.
 - Whether any of this builds on Linux: nothing has been run there yet (`docs/building.md`).

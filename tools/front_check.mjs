@@ -12,7 +12,7 @@ import { boot, symbols } from "./jsbeeb.mjs";
 
 const Disc = process.env.DISC || "build/robotz.ssd", Symbols = process.env.SYMBOLS || "build/robotz.json";
 const { runs, pages } = JSON.parse(readFileSync("build/game/front.json"));
-const Keys = { left: [1, 6], right: [2, 4], fire: [9, 4], up: [8, 4], down: [8, 6], q: [0, 1], l: [6, 5] };
+const Keys = { left: [1, 6], right: [2, 4], fire: [9, 4], up: [8, 4], down: [8, 6], escape: [0, 7], q: [0, 1], l: [6, 5] };
 const Words = [[4, 6], [2, 2], [3, 3], [3, 2], [2, 6], [7, 3], [3, 3], [2, 2], [1, 5], [6, 5], [2, 2], [4, 4]];   // BERT PRESLEY
 const ScreenBase = 0x4180;
 
@@ -32,7 +32,7 @@ async function chain(run) {
     cpu.debugInstruction.add((pc) => {
         if (pc === at.titles && ++end < run.ends.length) {
             n = -1;
-            hold(Keys.q, false);
+            hold(Keys.escape, false);
             s.writeMemory(at.score, [run.ends[end].score & 255, run.ends[end].score >> 8]);
         } else if (pc === at.next_frame && peek("front") && run.ends[end]) {
             const { sticks, table: notes } = run.ends[end], stick = sticks[++n] ?? 0;
@@ -43,7 +43,7 @@ async function chain(run) {
             result.frames++;
         } else if (pc === at.new_game && run.ends[end]) {
             if (n + 1 !== run.ends[end].sticks.length) result.wrong.push({ end, started: n + 1, want: run.ends[end].sticks.length });
-            hold(Keys.fire, false), hold(Keys.left, false), hold(Keys.right, false), hold(Keys.q, true);
+            hold(Keys.fire, false), hold(Keys.left, false), hold(Keys.right, false), hold(Keys.escape, true);
             result.ends++;
         }
     });
@@ -87,7 +87,9 @@ async function rest(model) {
     }
     axes[0] = axes[1] = 0x8000;
     hold(Keys.q, true), await s.runFrames(5), hold(Keys.q, false);
-    expect("Q gives up", peek("front"), 1);
+    expect("Q does nothing", peek("front"), 0);
+    hold(Keys.escape, true), await s.runFrames(5), hold(Keys.escape, false);
+    expect("ESCAPE gives up", peek("front"), 1);
     await s.runFrames(80);
     await start((on) => hold(Keys.fire, on));
     expect("joystick, by the keys", peek("joystick"), 0);
