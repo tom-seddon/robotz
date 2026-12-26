@@ -18,14 +18,14 @@ original's files.
 ## What's next
 
 1. **`make -j2 check` on macOS again**: the checks' time limits changed on Linux, in `tools/*.mjs` and `tools/st.py`.
-2. **GitHub CI**: `.github/workflows/build.yml` is written, and builds the discs without running the checks. It's Linux
+2. **GitHub CI**: `.github/workflows/build.yml` is written, and builds the disc without running the checks. It's Linux
    only, and hasn't run yet: see that its first push passes.
 3. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
 4. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
    ST's and then ours.
 5. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18 and 23). Tom's been told of
    them all and hasn't objected.
-6. A release, when Tom asks.
+6. A release, when Tom asks: the CI part of `docs/building.md` says how.
 
 ## Working with Tom
 

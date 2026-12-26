@@ -3,6 +3,7 @@
 ```
 git submodule update --init --recursive
 make                      # build/robotz.ssd, the game, and build/viewer.ssd, the palette viewer
+make release              # the game's disc in dist/, named by its commit
 make tools                # Baron, Hatari, the Python packages and jsbeeb: make asks for each as it's needed anyway
 make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 10 seconds, but minutes the first time
 make expected             # note what the discs came out as, for another machine to compare
@@ -92,11 +93,17 @@ make nothing but ask Ninja, and a fresh clone.
 
 ### CI
 
-`.github/workflows/build.yml` builds the discs on Ubuntu 24.04 at each push, and keeps them as an artifact. **It doesn't run the checks** (decision 24): run `make -j2 check` before pushing. So it needs no
-Hatari or Node, and fetches only the two submodules that the discs do. A push that only changes `docs/` or a `.md` starts nothing,
-and a new push stops the last one's.
+`.github/workflows/build.yml` builds the game's disc on Ubuntu 24.04 at each push, and keeps it as an artifact. **It doesn't run
+the checks** (decision 24): run `make -j2 check` before pushing. So it needs no Hatari or Node, and fetches only the two
+submodules that the disc does. A push that only changes `docs/` or a `.md` starts nothing, and a new push stops the last one's.
 
-**It hasn't run on GitHub yet.** Its steps have been run by hand from a fresh clone, on 4 CPUs without Node: 35 seconds.
-The repository's public, so its logs and artifacts can be seen by anybody.
+The disc is named by its commit, `robotz-YYYYMMDD-HHMM-xxxxx.ssd`: the time in UTC, then 5 digits of the hash (decision 25).
+`make release` makes the same here, in `dist/`, with an `m` on the end if the tree has changes.
+
+**A push to the branch `ci-build` makes a release too**, of the same name: `git push origin port:ci-build`, when Tom asks for one.
+
+**It hasn't run on GitHub yet.** Its steps have been run by hand from a fresh clone, on 4 CPUs without Node: 35 seconds. The
+release step has only been run with a stand-in for `gh`. The repository's public, so its logs, artifacts and releases can be
+seen by anybody.
 
 From nothing, the checks took 9 minutes on those 4 CPUs, most of it building Hatari and making the games they play.

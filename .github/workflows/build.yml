@@ -1,5 +1,9 @@
-# Build the discs, on Linux. That's all: `make check` is run before pushing (docs/building.md), and needs Hatari and
-# jsbeeb, which this doesn't.
+# Build the game's disc, on Linux, at each push. That's all: `make check` is run before pushing (docs/building.md), and
+# needs Hatari and jsbeeb, which this doesn't.
+#
+# The disc is named by its commit, as `make release` does: robotz-YYYYMMDD-HHMM-xxxxx.ssd, the time in UTC. Every build
+# keeps it as an artifact. A push to the branch ci-build makes a release of it too, with the same name, as Super Sprint's
+# does: fast-forward ci-build when a release is wanted. Building a commit again replaces its release's disc.
 name: Build
 
 on:
@@ -8,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write                       # (the release and its tag)
 
 # A new push stops the last one's
 concurrency:
@@ -21,7 +25,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Fetch the submodules the discs need
+        with:
+          persist-credentials: false
+      - name: Fetch the submodules the disc needs
         run: git submodule update --init --recursive --depth 1 submodules/baron submodules/beeb-port-kit
       - uses: actions/setup-python@v7
         with:
@@ -29,10 +35,40 @@ jobs:
           cache: pip
       - name: Install Ninja
         run: command -v ninja || { sudo apt-get update && sudo apt-get install -y ninja-build; }
-      - run: make -j4
-      - run: shasum -a 256 build/*.ssd
+      - name: Build
+        run: make -j4
+      - name: Name the disc
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::The build changed the tree, so the name would end in m"
+            exit 1
+          fi
+          make release
+          cd dist
+          sha256sum *.ssd
+          echo "NAME=$(basename *.ssd .ssd)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
-          name: discs
-          path: build/*.ssd
+          path: dist/*.ssd
+          archive: false                # (the disc itself, under its own name, not in a zip)
           if-no-files-found: error
+      - name: Release it
+        if: github.ref == 'refs/heads/ci-build'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "Built from $(git log -1 --format='%h, %s')."
+            echo
+            echo "For a BBC Master, or a Model B with 32K of sideways RAM. SHIFT+BREAK starts it."
+            echo
+            echo "SHA-256: \`$(sha256sum < "dist/$NAME.ssd" | cut -d ' ' -f 1)\`"
+          } > build/notes.md
+          if gh release view "$NAME" > /dev/null 2>&1; then
+            gh release upload "$NAME" "dist/$NAME.ssd" --clobber
+            gh release edit "$NAME" --notes-file build/notes.md
+          else
+            gh release create "$NAME" "dist/$NAME.ssd" --target "$GITHUB_SHA" --title "$NAME" --notes-file build/notes.md
+          fi

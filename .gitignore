@@ -1,5 +1,6 @@
 .venv/
 build/
+dist/
 node_modules/
 local.mk
 __pycache__/
