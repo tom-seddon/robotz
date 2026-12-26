@@ -24,6 +24,11 @@ ENDMACRO
     PALETTE 1, 3, 7                     ; red, yellow, white
 .@
     LDA #1:STA due
+    LDA loading:BEQ @+
+    TXA:PHA:TYA:PHA
+    JSR chip_frame
+    PLA:TAY:PLA:TAX
+.@
     LDA &FC
     RTI
 

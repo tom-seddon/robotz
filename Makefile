@@ -22,7 +22,7 @@ VENV = .venv/installed
 NPM = node_modules/installed
 IMAGE = build/st/image.bin
 
-.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front allrules busiest clean distclean always
+.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front check-sound allrules busiest clean distclean always
 .DELETE_ON_ERROR:
 
 all: build/robotz.ssd viewer
@@ -81,7 +81,7 @@ $(IMAGE): tools/st_unpack.py orig/robotz/ROBOTZ.TOS | $(VENV)
 # The game. export.py turns the ST's data into the BBC's, all of it, whenever any of it could have changed.
 
 GAME = build/game
-$(GAME)/constants.6502: tools/export.py tools/stgfx.py tools/palettes.py $(IMAGE) build/zx02 | $(VENV)
+$(GAME)/constants.6502: tools/export.py tools/sounds.py tools/stgfx.py tools/palettes.py $(IMAGE) build/zx02 | $(VENV)
 	$(PY) tools/export.py build/zx02 $(GAME)
 build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
 	$(BARON) -v --opt 2 --title ROBOTZ --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
@@ -114,7 +114,7 @@ speed: $(IMAGE) $(HATARI) | $(VENV)
 check: check-st check-beeb
 check-st: $(IMAGE) $(HATARI) | $(VENV)
 	$(PY) tools/st_check.py
-check-beeb: check-viewer check-sprites check-rules check-front
+check-beeb: check-viewer check-sprites check-rules check-front check-sound
 check-viewer: build/viewer.ssd | $(NPM)
 	node tools/viewer_check.mjs
 check-sprites: build/robotz.ssd $(GAME)/scenes.json | $(NPM)
@@ -123,6 +123,8 @@ check-rules: build/robotz.ssd $(GAME)/rules.json | $(NPM)
 	node tools/rules_check.mjs
 check-front: build/robotz.ssd $(GAME)/front.json | $(NPM)
 	node tools/front_check.mjs
+check-sound: build/robotz.ssd | $(NPM)
+	node tools/sound_check.mjs
 allrules: build/robotz.ssd $(GAME)/rules.json $(HATARI) | $(NPM)
 	ALL=1 node tools/rules_check.mjs
 	$(PY) tools/st_rules.py HATARI

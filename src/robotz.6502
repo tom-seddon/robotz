@@ -48,6 +48,7 @@ SECTION Robotz, org = LoadAddr, load = &FFFF0000+LoadAddr, exec = &FFFF0000+entr
 SECTION MainCode, org = MainCodeOrg
 INCLUDE "paint.6502"
 INCLUDE "irq.6502"
+INCLUDE "chip.6502"
 INCLUDE "sprites.6502"
 INCLUDE "dzx02.6502"
 INCLUDE "level.6502"

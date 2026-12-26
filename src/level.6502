@@ -18,6 +18,7 @@ ZA_AUTO1 lastidle                       ; their last waiting picture
 {
     LDA #8:STA &FE00:LDA #&F0:STA &FE01 ; CRTC R8: display off
     LDA artbank:STA &FE30
+    LDA #1:STA loading
 
     LDA level:ASL A:TAX
     LDA #LO(PackedMaps):CLC:ADC MapStart,X:STA src
@@ -36,7 +37,7 @@ ZA_AUTO1 lastidle                       ; their last waiting picture
     LDA #0:STA shotson
     LDX #Objects-1
 .objectloop
-    STA ObjPic,X:STA WasPic,X
+    STA ObjPic,X:STA WasPic,X:STA NowPic,X
     DEX:BPL objectloop
     LDX #Shots-1
 .shotloop
@@ -53,6 +54,7 @@ ZA_AUTO1 lastidle                       ; their last waiting picture
 .digitloop
     STA StatusShown,X
     DEX:BPL digitloop
+    LDA #0:STA loading
     LDA codebank:STA &FE30
     LDA #8:STA &FE00:LDA #&C0:STA &FE01 ; and on, without the cursor
     RTS

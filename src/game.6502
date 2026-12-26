@@ -25,7 +25,7 @@ ZA_AUTO1 joystick                       ; 1: the joystick started this game, so 
     LDA due:BEQ @+
     INC late                            ; the field's passed: wait for the next, or it would tear
 .@
-    JSR next_frame
+    JSR wait_frame
 .draw
     LDA artbank:STA &FE30
     JSR draw_sprites
@@ -33,6 +33,7 @@ ZA_AUTO1 joystick                       ; 1: the joystick started this game, so 
 .passdrawn
     INC passes
     LDA driven:BNE drive
+    JSR sound_pass                      ; (after the drawing, which can't wait)
 
 .play_pass
     JSR read_stick
@@ -73,12 +74,20 @@ ZA_AUTO1 joystick                       ; 1: the joystick started this game, so 
     JMP passloop
 }
 
+\\ Wait for the beam to leave the field, and play a frame of any sound.
+
+.next_frame
+{
+    JSR wait_frame
+    JMP sound_pass
+}
+
 \\ Wait for the beam to leave the field.
 \\
 \\ Outputs:
 \\     X: preserved
 
-.next_frame
+.wait_frame
 {
     LDA #0:STA due
 .waitloop
@@ -87,7 +96,7 @@ ZA_AUTO1 joystick                       ; 1: the joystick started this game, so 
     LDA joystick:BEQ @+
     JSR read_across
 .@
-    JMP sound_pass
+    RTS
 }
 
 \\ Is a key down? A: its number. Returns N set if it is.

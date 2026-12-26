@@ -34,7 +34,7 @@ async function part(model, share) {
         return out.concat(list("Cells", 240));
     };
 
-    // What's on the screen for the numbers in the bar, and for the exit once it's open and the player's not by it
+    // What's on the screen for the numbers in the bar, and for the exit once it's open and neither the player nor a shot's by it
     const digits = readFileSync("build/game/digits.bin"), ScreenBase = 0x4180, Bar = ScreenBase + 24 * 640;
     const shows = (column, font, value, count) => [...String(value).padStart(count, "0")].every((d, i) =>
         [...Array(32).keys()].every((b) => cpu.peekmem(Bar + (column + i) * 32 + b) === digits[(font * 10 + Number(d)) * 32 + b]));
@@ -42,12 +42,13 @@ async function part(model, share) {
     const exitWrong = () => [peek("exit1"), peek("exit2")].some((cell) => {
         const x = cell % 20, y = Math.floor(cell / 20);
         if (Math.abs(peek("ObjX") / 8 - x) < 2.5 && Math.abs(peek("ObjY") / 16 - y) < 2.5) return false;
+        if ([...Array(Shots).keys()].some((i) => peek("ShotOn", i) && Math.abs(peek("ShotX", i) / 8 - x - .5) < 1 && Math.abs(peek("ShotY", i) / 16 - y - .5) < 1)) return false;
         return [...Array(64).keys()].some((b) => cpu.peekmem(ScreenBase + (y * 2 + (b >> 5)) * 640 + x * 32 + (b & 31)));
     });
     let openFor = 0;
 
     const mine = games.map((g, i) => [g, i]).filter((_, i) => i % Parts === share);
-    const result = { model, games: 0, passes: 0, wrong: [], most: 0, exits: 0 };
+    const result = { model, games: 0, passes: 0, wrong: [], most: 0, exits: 0, late: 0 };
     let game, pass, want, entered, fault, begin = 0;
     const now = () => cpu.cycleSeconds * 2000000 + cpu.currentCycles;
     const next = () => {
@@ -102,6 +103,7 @@ async function part(model, share) {
         }
     });
     while (game) await s.runFrames(10);
+    result.late = peek("late");
     console.log("RESULT " + JSON.stringify(result));
     process.exit(0);
 }
@@ -116,7 +118,7 @@ async function main() {
         }))));
     const sum = (what) => results.reduce((n, r) => n + (r?.[what] ?? 0), 0), wrong = results.flatMap((r) => r?.wrong ?? []);
     const good = results.every(Boolean) && !wrong.length && sum("games") === games.length * Models.length;
-    console.log(`${good ? "ok   " : "WRONG"} the rules: ${sum("games") - wrong.length} of ${games.length} of the ST's games the same throughout, ${sum("passes")} passes, and the open exit's picture right ${sum("exits")} times; the most a pass's rules took, ${Math.max(...results.map((r) => r?.most ?? 0))} cycles`);
+    console.log(`${good ? "ok   " : "WRONG"} the rules: ${sum("games") - wrong.length} of ${games.length} of the ST's games the same throughout, ${sum("passes")} passes, and the open exit's picture right ${sum("exits")} times; ${sum("late")} passes late; the most a pass's rules took, ${Math.max(...results.map((r) => r?.most ?? 0))} cycles`);
     for (const w of wrong.slice(0, 12)) console.log(`      level ${w.level}, kind ${w.eased}, pass ${w.pass}: ${w.of} wrong (what, ST's, ours)`, JSON.stringify(w.wrong));
     process.exitCode = good ? 0 : 1;
 }

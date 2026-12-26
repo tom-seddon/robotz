@@ -48,15 +48,15 @@ OverOpen = 8
     STA sound
     TAY
     LDA SoundLength,Y:STA sounding
-    RTS
+    JMP chip_start
 }
 
-\\ Once a pass.
+\\ Once a frame, but for when a level's loading: no time passes for the rules then, and irq.6502 keeps the chip going.
 
 .sound_pass
 {
     LDA sounding:BEQ @+
     DEC sounding
 .@
-    RTS
+    JMP chip_frame
 }

@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 import palettes
+import sounds
 import stgfx
 
 Chosen = next(o for o in palettes.Options if o.name == 'G')
@@ -268,8 +269,16 @@ def main():
     for i in range(2):
         at = [stgfx.Exits + l * 8 + 4 * i for l in range(stgfx.Levels)]
         lines += equs(f'LevelExit{i + 1}', [original.word(a) + 20 * original.word(a + 2) for a in at])
-    lines += equs('SoundLength', stgfx.SoundLengths)
     (where / 'ruletables.6502').write_text('\n'.join(lines) + '\n')
+
+    fitted = sounds.table()
+    (where / 'sounds.bin').write_bytes(bytes(b for rows in fitted for row in rows for b in row))
+    at = np.cumsum([0] + [5 * len(rows) for rows in fitted])[:-1]
+    lines = equs('SoundLength', stgfx.SoundLengths)
+    for name, part in ('SoundLo', 'LO'), ('SoundHi', 'HI'):
+        lines += [f'.{name}', f'    EQUB {part}(Sounds + {{{", ".join(str(a) for a in at)}}})']
+    lines += ['.Sounds', '    INCBIN "sounds.bin"']
+    (where / 'sounds.6502').write_text('\n'.join(lines) + '\n')
     print(f'tiles {len(tiles)}, sprites {len(art_bytes)} and masks, maps {sum(map(len, maps))} packed, '
           f'robots {sum(map(len, robots))} packed, {robot_bytes} each unpacked')
 

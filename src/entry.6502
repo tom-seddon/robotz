@@ -53,8 +53,10 @@
 
     LDA #&7F:STA &FE4E:STA &FE6E        ; every VIA interrupt off, every flag clear
     STA &FE4D:STA &FE6D
-    STA &FE43                           ; port A: the keyboard's
     LDA #&0F:STA &FE42
+    LDA #&FF:STA &FE43:LDA #&0B:STA &FE40
+    LDA #&DF:JSR chip_frame.write       ; the chip's third tone: only ever for its pitch
+    LDA #&7F:STA &FE43                  ; port A: the keyboard's
     LDA #3:STA &FE40                    ; auto-scan off
     LDA #0:STA &FE6B                    ; user VIA T1: one-shot
     LDA #4:STA &FE4C                    ; CA1: vsync's falling edge

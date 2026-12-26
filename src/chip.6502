@@ -1,0 +1,80 @@
+\\ chip.6502 - the sound chip: plays what sound.6502 has started, a frame at a time. In main RAM, for the interrupt.
+
+ZA_AUTO2 chipat                         ; the sound's next frame, 5 bytes: see tools/sounds.py
+ZA_AUTO1 chipleft                       ; frames of it, and one more, or 0
+ZA_AUTO1 noisewas                       ; writing the noise's kind restarts it, so only when it changes
+ZA_AUTO1 loading                        ; 1: the main loop's busy with a level, and leaves this to the interrupt
+
+\\ Start a sound on the chip.
+\\
+\\ Inputs:
+\\     Y: the sound
+\\
+\\ Outputs:
+\\     X, Y: preserved
+
+.chip_start
+{
+    LDA SoundLo,Y:STA chipat
+    LDA SoundHi,Y:STA chipat+1
+    LDA SoundLength,Y:CLC:ADC #1:STA chipleft
+.none
+    RTS
+}
+
+\\ Play a frame.
+
+.chip_frame
+{
+    LDA chipleft:BEQ chip_start.none
+    LDA #&FF:STA &FE43                  ; system VIA: port A's the chip's
+    LDA #&0B:STA &FE40                  ; the keyboard scans itself, or it would drive bit 7
+    DEC chipleft:BEQ over
+.play
+    LDY #0
+    LDA (chipat),Y:PHA:AND #15:ORA #&80:JSR write
+    INY:LDA (chipat),Y:JSR write
+    PLA:LSR A:LSR A:LSR A:LSR A:ORA #&90:JSR write
+
+    LDY #4:LDA (chipat),Y
+    LSR A:LSR A:LSR A:LSR A:ORA #&E0
+    CMP noisewas:BEQ @+
+    STA noisewas:JSR write
+.@
+    LDY #2
+    LDA (chipat),Y:AND #15:ORA #&A0
+    LDX noisewas:CPX #&E3:BNE @+
+    EOR #&60                            ; the third tone's instead, for the pitch of the buzz: the second's silent
+.@
+    JSR write
+    INY:LDA (chipat),Y:JSR write
+    DEY:LDA (chipat),Y:LSR A:LSR A:LSR A:LSR A:ORA #&B0:JSR write
+    LDY #4:LDA (chipat),Y:AND #15:ORA #&F0:JSR write
+
+    LDA chipat:CLC:ADC #5:STA chipat:BCC done
+    INC chipat+1
+.done
+    LDA #3:STA &FE40                    ; the keyboard's ours again
+    LDA #&7F:STA &FE43
+    RTS
+
+.over
+    LDY sound:CPY #SoundCount:BNE quiet
+    JSR chip_start                      ; that one goes round until there's another
+    DEC chipleft
+    JMP play
+.quiet
+    LDA #&9F:JSR write
+    LDA #&BF:JSR write
+    LDA #&FF:JSR write
+    JMP done
+
+.write
+    STA &FE4F
+    LDA #0:STA &FE40                    ; write enable, low
+    NOP:NOP:NOP:NOP:NOP:NOP             ; 8 us
+    LDA #8:STA &FE40
+    RTS
+}
+
+INCLUDE "../build/game/sounds.6502"
