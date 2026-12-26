@@ -1,0 +1,36 @@
+\\ irq.6502 - the interrupts: vsync, for the field's palette, and User VIA T1 where the status bar starts.
+
+ZA_AUTO1 due                            ; 1 once the beam's left the field: time to draw
+ZA_AUTO1 vsyncs                         ; counts them
+
+\\ Three logical colours' palette entries. Logical 0 is black in both palettes.
+MACRO PALETTE one, two, three
+    FOR n = 0..2
+        LDA #{one, two, three}[n] EOR 7 + ({2, 8, 10}[n] << 4):STA &FE21
+        EOR #&10:STA &FE21
+        EOR #&50:STA &FE21
+        EOR #&10:STA &FE21
+    NEXT
+ENDMACRO
+
+.irq
+{
+    ZA_INTERRUPT
+    LDA #2:BIT &FE4D:BNE vsync          ; system VIA: CA1
+
+    LDA &FE64                           ; user VIA: clears T1's flag
+    LDA #&FF:STA &FE69                  ; T2, high: counts down from here, to time the drawing by
+    PALETTE 1, 3, 7                     ; red, yellow, white
+    LDA #1:STA due
+    LDA &FC
+    RTI
+
+.vsync
+    STA &FE4D
+    LDA #LO(SplitTime):STA &FE64
+    LDA #HI(SplitTime):STA &FE65
+    PALETTE 4, 1, 6                     ; blue, red, cyan
+    INC vsyncs
+    LDA &FC
+    RTI
+}

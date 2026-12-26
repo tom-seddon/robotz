@@ -1,0 +1,60 @@
+\\ boot.6502 - !BOOT: find a bank of sideways RAM, fill it, and run the game. The OS is alive throughout.
+
+BankImage = &3000                       ; where BANK loads
+
+SECTION Boot, org = &1900, load = &FFFF1900, exec = &FFFF1900, filename = "!BOOT", guard = BankImage
+
+bank = &70                              ; the bank, for the game's loader
+from = &72
+to = &74
+was = &76                               ; two bytes of the bank's own
+
+.boot
+{
+    LDA #22:JSR &FFEE:LDA #7:JSR &FFEE  ; MODE 7: both files load where other modes' screens are
+    LDA #16:LDX #0:JSR &FFF4            ; ADC off
+
+    \\ sideways RAM: two bytes inverted, so what an empty socket leaves on the bus can't pass for both
+
+    LDA &F4:PHA
+    LDX #15
+.bankloop
+    STX &F4:STX &FE30
+    LDA &8008:STA was:EOR #&FF:STA &8008
+    LDA &8009:STA was+1:EOR #&FF:STA &8009
+    LDA was:EOR #&FF:CMP &8008:BNE next
+    LDA was+1:EOR #&FF:CMP &8009:BEQ found
+.next
+    DEX:BPL bankloop
+    PLA:STA &F4:STA &FE30
+    BRK
+    EQUB 0
+    EQUS "Robotz needs 16K of sideways RAM", 0
+
+.found
+    LDA was:STA &8008:LDA was+1:STA &8009
+    STX bank
+    PLA:STA &F4:STA &FE30
+    LDX #LO(LoadBank):LDY #HI(LoadBank):JSR &FFF7
+
+    LDA #LO(BankImage):STA from:STA to
+    LDA #HI(BankImage):STA from+1
+    LDA #&80:STA to+1
+    LDA &F4:PHA
+    LDA bank:STA &F4:STA &FE30
+    LDY #0
+.copyloop
+    LDA (from),Y:STA (to),Y
+    INY:BNE copyloop
+    INC from+1:INC to+1
+    BIT to+1:BVC copyloop               ; until &C000
+    PLA:STA &F4:STA &FE30
+
+    LDX #LO(RunGame):LDY #HI(RunGame):JMP &FFF7
+
+.LoadBank
+    EQUS "LOAD BANK", 13
+.RunGame
+    EQUS "RUN ROBOTZ", 13
+}
+ENDSECTION

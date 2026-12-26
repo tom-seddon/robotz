@@ -1,0 +1,16 @@
+# Robotz -> BBC Micro
+
+A port of the freeware Atari ST game in `orig/robotz`. Use the `beeb-baron` skill for all 6502.
+
+- **Where things stand**: `docs/proposal.md` (the plan), `docs/decisions.md` (nothing is built on a PROPOSED one until
+  Tom agrees it), `docs/st-original.md` (what the original does), `docs/building.md`.
+- **The original is the specification.** Check against it running (`tools/st.py` plays it in Hatari), on TOS 1.04 only:
+  EmuTOS slows it, and once gave us a wrong figure.
+- **Measure, don't recall**, and say what a number was measured on. Mark the rest as estimates.
+- `make -j2 check` after any change; it takes about 8 seconds. Keep checks quick: split them into runs at once.
+- **Linux and macOS both**, for CI: POSIX sh, no BSD- or GNU-only flags, `PYTHON3` never assumed.
+- 6502 is NMOS: the target is a Model B (proposed). jsbeeb models: `B-DFS1.2`, `B1770`, `Master`.
+- `submodules/beeb-port-kit` (skills linked into `.claude/skills`) is advice; this project's decisions come first. Its
+  harnesses run on our jsbeeb with `JSBEEB_SRC=$PWD/node_modules/jsbeeb/src`. Useful and not merged there: its PRs 16 and
+  12 (the original as oracle), 8 (trap BRK in tests), 6 (games that don't scroll), 4 (`label-1,X` at `&0100`), 20
+  (probing sideways RAM).

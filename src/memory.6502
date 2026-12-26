@@ -1,0 +1,28 @@
+\\ memory.6502 - who has which memory, once the OS is gone.
+\\
+\\   &0000  zero page: the pool, bar &FC
+\\   &0100  the stack
+\\   &0204  IRQ1V; &0258, what BREAK does
+\\   &0300  the game's variables and tables (Vars), the sprites' buffer
+\\   &0800  this level's robots' pictures, and their masks
+\\   &0D00  an RTI, for NMIs
+\\   &0E00  code, then the packed levels and robots
+\\   &4180  the screen
+\\   &8000  the bank: sprites, their masks, tiles, tables
+
+ZA_POOL &00..&FB, &FD..&FF              ; &FC: the MOS's IRQ entry saves A there
+
+VarsOrg = &0300
+RobotArtOrg = &0800
+MainCodeOrg = &0E00
+LoadAddr = &1900
+
+SECTION Vars, org = VarsOrg, guard = RobotArtOrg, virtual = TRUE
+.Map                                    ; the level's tiles, by row
+    SKIP MapColumns*MapRows
+ENDSECTION
+
+SECTION RobotArt, org = RobotArtOrg, guard = &0D00, virtual = TRUE
+.RobotPics
+    SKIP RobotBytes
+ENDSECTION

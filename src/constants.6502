@@ -1,0 +1,26 @@
+\\ constants.6502 - the screen, and what's on it.
+
+ScreenBase = &4180                      ; 320 x 200 in MODE 1, up to &7FFF: no wrap
+ScreenRows = 25
+RowBytes = 640
+VsyncRow = 32                           ; central
+StatusLine = 192                        ; the status bar: a palette of its own from here
+MapColumns = 20
+MapRows = 12
+
+Shots = 8
+Objects = 12                            ; in the order they're drawn, as the ST's: the last on top
+PlayerObject = 0
+RobotObject = 1
+MaxRobots = 7
+GeneratorObject = 8
+MaxGenerators = 3
+ExplosionObject = 11
+
+Pad = 2                                 ; clear lines round a mover's columns (tools/export.py)
+ColumnBytes = 16+Pad
+
+\\ User VIA T1, from the vsync interrupt (2 lines after vsync starts) to the status bar's first line, which is all
+\\ black in both palettes: so the writes have a line and more to land in. Less the interrupt's latency.
+
+SplitTime = ((39-VsyncRow)*8+StatusLine-2)*64-40

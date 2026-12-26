@@ -1,0 +1,134 @@
+\\ viewer.6502 - the palette options, on a BBC: any key shows the next. docs/proposal.md has the pictures' story.
+\\ MODE 1 cut to 25 rows (320 x 200), the status bar's row in a palette of its own. The OS stays, for the loads.
+
+ScreenBase = &4180
+ScreenRows = 25
+VsyncRow = 32                           ; central
+StatusLine = 192
+
+\\ User VIA T1, from the vsync interrupt (2 lines after vsync starts) to the status bar's first line, which is all
+\\ black in both palettes: so the writes have a line and more to land in. Less the interrupt's latency.
+
+SplitTime = ((39-VsyncRow)*8+StatusLine-2)*64-40
+
+fieldptr = &70                          ; the field's palette, 16 bytes for &FE21
+current = &72                           ; the screen to show
+shown = &73                             ; counts screens up, for tools/viewer_check.mjs
+
+SECTION Viewer, org = &1900, load = &FFFF1900, exec = &FFFF1900, filename = "!BOOT", guard = &3000
+
+.entry
+{
+    LDA #0:STA current:STA shown
+    LDA #LO(BlackPalette):STA fieldptr
+    LDA #HI(BlackPalette):STA fieldptr+1
+
+    LDA #22:JSR &FFEE:LDA #1:JSR &FFEE  ; MODE 1
+    LDX #0
+.crtcloop
+    LDA CrtcTab,X:STA &FE00
+    LDA CrtcTab+1,X:STA &FE01
+    INX:INX
+    CPX #CrtcTabEnd-CrtcTab:BNE crtcloop
+    LDA #9:LDX #0:JSR &FFF4             ; no flashing colours: the OS would write the ULA
+    LDA #10:LDX #0:JSR &FFF4
+
+    SEI
+    LDA &204:STA irq.old+1:LDA &205:STA irq.old+2
+    LDA #LO(irq):STA &204:LDA #HI(irq):STA &205
+    LDA &FE6B:AND #&3F:STA &FE6B        ; user VIA T1: one-shot
+    LDA #&C0:STA &FE6E                  ; and its interrupt on
+    CLI
+
+.nextscreen
+    LDA #LO(BlackPalette):LDX #HI(BlackPalette):JSR set_palette
+    LDA current:ASL A:TAX
+    LDA ScreenNames,X:STA LoadName
+    LDA ScreenNames+1,X:STA LoadName+1
+    LDX #LO(LoadCommand):LDY #HI(LoadCommand):JSR &FFF7
+
+    LDA current:ASL A:ASL A:ASL A:ASL A ; 16 bytes each
+    CLC:ADC #LO(FieldPalettes):PHA
+    LDA #HI(FieldPalettes):ADC #0:TAX
+    PLA:JSR set_palette
+    LDA #19:JSR &FFF4
+    INC shown
+
+    JSR &FFE0                           ; any key
+    BCC @+
+    LDA #126:JSR &FFF4                  ; ESCAPE too
+.@
+    INC current
+    LDA current:CMP #Screens:BNE nextscreen
+    LDA #0:STA current
+    BEQ nextscreen
+}
+
+\\ Change the field's palette, from the next frame.
+\\
+\\ Inputs:
+\\     A, X: its address, low and high
+\\
+\\ Outputs:
+\\     none
+
+.set_palette
+{
+    PHP:SEI
+    STA fieldptr:STX fieldptr+1
+    PLP
+    RTS
+}
+
+\\ IRQ1V: the field's palette at vsync, the status bar's when the timer says. The OS still sees every vsync.
+
+.irq
+{
+    LDA &FE4D:AND #2:BNE vsync          ; system VIA: CA1
+    BIT &FE6D:BVS split                 ; user VIA: T1
+.old
+    JMP &FFFF
+
+.vsync
+    LDA #LO(SplitTime):STA &FE64
+    LDA #HI(SplitTime):STA &FE65
+    TYA:PHA
+    LDY #15
+.fieldloop
+    LDA (fieldptr),Y:STA &FE21
+    DEY:BPL fieldloop
+    PLA:TAY
+    JMP old
+
+.split
+    LDA &FE64                           ; clears T1's flag
+    TXA:PHA
+    LDX #15
+.statusloop
+    LDA StatusPalette,X:STA &FE21
+    DEX:BPL statusloop
+    PLA:TAX
+    LDA &FC
+    RTI
+}
+
+.CrtcTab
+    EQUB 6, ScreenRows, 7, VsyncRow, 8, 0, 10, 32
+    EQUB 12, HI(ScreenBase DIV 8), 13, LO(ScreenBase DIV 8)
+.CrtcTabEnd
+
+.LoadCommand
+    EQUS "LOAD "
+.LoadName
+    EQUS "A1", 13
+
+.BlackPalette
+FOR i = 0 ..< 16
+    EQUB i*16+7
+NEXT
+
+INCLUDE "../build/viewer/tables.6502"
+
+ENDSECTION
+
+INCLUDE "../build/viewer/files.6502"

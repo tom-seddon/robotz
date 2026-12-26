@@ -7,3 +7,6 @@
 [submodule "beeb-baron"]
 	path = beeb-baron
 	url = https://github.com/waitingforvsync/beeb-baron
+[submodule "submodules/hatari"]
+	path = submodules/hatari
+	url = https://github.com/hatari/hatari.git

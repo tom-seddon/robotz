@@ -1,0 +1,64 @@
+\\ entry.6502 - the loader: shuts the OS down, puts the code where it runs, starts the interrupts. Runs once.
+
+.entry
+{
+    ZA_ENTRY
+    ZA_AUTO2 from, to
+
+    LDA #143:LDX #12:LDY #255:JSR &FFF4 ; claim NMIs from the filing system
+    LDA #140:LDX #0:JSR &FFF4           ; *TAPE: the DFS is done with
+    LDA #19:JSR &FFF4
+    SEI
+    CLD
+    LDX #&FF:TXS
+    LDA &70:STA bank+1                  ; from !BOOT
+    LDX #13
+.crtcloop
+    STX &FE00:LDA Crtc,X:STA &FE01
+    DEX:BPL crtcloop
+    LDA #&D8:STA &FE20                  ; MODE 1
+    LDA #7
+.blackloop
+    STA &FE21:CLC:ADC #&10:BCC blackloop
+.bank
+    LDA #0:STA &FE30                    ; self-modified: the bank, in for good
+
+    LDA #LO(mainimage):STA from:LDA #HI(mainimage):STA from+1
+    LDA #LO(MainCodeOrg):STA to:LDA #HI(MainCodeOrg):STA to+1
+    LDX #HI(MainBytes+255)
+    LDY #0
+.copyloop
+    LDA (from),Y:STA (to),Y
+    INY:BNE copyloop
+    INC from+1:INC to+1
+    DEX:BNE copyloop
+
+    LDA #0:TAX                          ; the game's variables
+.clearloop
+    FOR page = HI(VarsOrg)..<HI(RobotArtOrg)
+        STA page*256,X
+    NEXT
+    STA 0,X
+    INX:BNE clearloop
+    ZA_WIPE
+
+    LDA #LO(irq):STA &204:LDA #HI(irq):STA &205
+    LDA #2:STA &258                     ; BREAK clears memory
+    LDA #&40:STA &D00                   ; RTI
+
+    LDA #&7F:STA &FE4E:STA &FE6E        ; every VIA interrupt off, every flag clear
+    STA &FE4D:STA &FE6D
+    STA &FE43                           ; port A: the keyboard's
+    LDA #&0F:STA &FE42
+    LDA #3:STA &FE40                    ; auto-scan off
+    LDA #0:STA &FE6B                    ; user VIA T1: one-shot
+    LDA #4:STA &FE4C                    ; CA1: vsync's falling edge
+    LDA #&82:STA &FE4E                  ; vsync
+    LDA #&C0:STA &FE6E                  ; T1
+    CLI
+    JMP main
+
+.Crtc
+    EQUB 127, 80, 98, &28, 38, 0, ScreenRows, VsyncRow, &F0, 7, 32, 0
+    EQUB HI(ScreenBase DIV 8), LO(ScreenBase DIV 8)
+}

@@ -1,0 +1,325 @@
+\\ paint.6502 - the sprites' inner loops. First in main RAM, so that each stays within a page.
+
+\\ where paint enters each run, by how many lines but one; and what else pushes copyrun over the page's end
+
+.MaskIn
+    EQUB LO(paint.maskrun + (7..0)*paint.MaskStep)
+.CopyIn
+    EQUB LO(paint.copyrun + (7..0)*paint.CopyStep)
+.MapRow
+    EQUB (0..<MapRows)*MapColumns
+
+\\ Draw the rectangle's tiles, with a mover's picture on them or none.
+\\
+\\ Inputs:
+\\     col0, col1, y0, y1
+\\     rowat, rowstep: where it goes, and from there to the next row
+\\     first, last: the picture's columns, last one past; first is &FF for none
+\\     picrow: the picture's first column, at the first row's line 0
+\\     maskpages: from the picture to its mask
+\\
+\\ Outputs:
+\\     none
+
+.paint
+{
+    ZA_AUTO2 rowstep, picrow
+    ZA_AUTO1 first, last, maskpages
+    ZA_AUTO2 tile, art, mask, out
+    ZA_AUTO1 row, top, bottom           ; local: the character row, and which of its lines
+    ZA_AUTO1 mapat, half                ; local: the tile, and 32 for its lower half
+    ZA_AUTO1 left                       ; local: lines after this row
+
+    LDA y0:LSR A:LSR A:LSR A:STA row
+    LDA y0:AND #7:STA top
+.rowloop
+    LDA row:ASL A:ASL A:ASL A
+    EOR #&FF:SEC:ADC y1                 ; y1 less the row's first line
+    CMP #8:BCC @+
+    SBC #8:STA left                     ; (C set)
+    LDA #7
+    BNE whole                           ; (always)
+.@
+    LDY #&FF:STY left
+.whole
+    STA bottom
+    SEC:SBC top:TAX
+    LDA CopyIn,X:STA copyjump+1
+    LDA MaskIn,X:STA maskjump+1
+
+    LDA #0:STA half
+    LDA row:LSR A:TAX:BCC @+
+    LDA #32:STA half
+.@
+    LDA col0:LSR A:LSR A:CLC:ADC MapRow,X:STA mapat
+    TAX:LDY Map,X
+    LDA col0:AND #3:ASL A:ASL A:ASL A
+    ORA half:ORA TileLo,Y:STA tile
+    LDA TileHi,Y:STA tile+1
+    LDA rowat:STA out:LDA rowat+1:STA out+1
+    LDA picrow:STA art:STA mask
+    LDA picrow+1:STA art+1
+    CLC:ADC maskpages:STA mask+1
+
+    LDX col0
+.colloop
+    LDY bottom
+    CPX first:BCC copyjump
+    CPX last:BCS copyjump
+.maskjump
+    JMP maskrun                         ; self-modified: for the lines wanted
+    ZA_CANJUMP maskrun
+.copyjump
+    JMP copyrun                         ; self-modified: likewise
+    ZA_CANJUMP copyrun
+
+.maskrun
+    FOR n = 0..7
+        LDA (tile),Y:AND (mask),Y:ORA (art),Y:STA (out),Y
+        DEY
+    NEXT
+.maskend
+    LDA art:CLC:ADC #ColumnBytes:STA art:STA mask
+    BCC nextcol
+    INC art+1:INC mask+1
+    BCS nextcol                         ; (always)
+    ZA_UNREACHABLE
+
+.copyrun
+    FOR n = 0..7
+        LDA (tile),Y:STA (out),Y
+        DEY
+    NEXT
+.copyend
+
+.nextcol
+    CPX col1:BEQ rowdone
+    INX
+    LDA out:CLC:ADC #8:STA out
+    BCC @+
+    INC out+1
+    CLC
+.@
+    TXA:AND #3:BEQ newtile
+    LDA tile:ADC #8:STA tile            ; (C clear; a tile's within a page)
+    JMP colloop                         ; (out of a branch's reach)
+.newtile
+    INC mapat
+    LDY mapat:LDA Map,Y:TAY
+    LDA TileLo,Y:ORA half:STA tile
+    LDA TileHi,Y:STA tile+1
+    JMP colloop
+
+.rowdone
+    LDA left:BMI done
+    INC row
+    LDA #0:STA top
+    LDA rowat:CLC:ADC rowstep:STA rowat
+    LDA rowat+1:ADC rowstep+1:STA rowat+1
+    LDA picrow:CLC:ADC #8:STA picrow
+    BCC @+
+    INC picrow+1
+.@
+    JMP rowloop
+.done
+    RTS
+
+    MaskStep = (maskend-maskrun) DIV 8
+    CopyStep = (copyend-copyrun) DIV 8
+    ASSERT HI(maskrun) == HI(maskend-1), "the jump's low byte is all that's patched"
+    ASSERT HI(copyrun) == HI(copyend-1), "the jump's low byte is all that's patched"
+}
+
+\\ Copy the rectangle from Buffer to the screen.
+\\
+\\ Inputs:
+\\     col0, col1, y0, y1
+\\
+\\ Outputs:
+\\     none
+
+.blit
+{
+    ZA_AUTO2 from, out
+    ZA_AUTO1 fromrow, line, end, stop
+
+    JSR screen_address
+    LDA #HI(Buffer):STA from+1
+    LDA #0:STA fromrow
+    LDA y0:STA line
+    LDX y1:INX:STX end
+.rowloop
+    LDA line:AND #&F8:STA stop
+    LDA end:SEC:SBC stop:CMP #8:BCC @+
+    LDA #8
+.@
+    STA stop
+    LDA fromrow:STA from
+    LDA rowat:STA out:LDA rowat+1:STA out+1
+    LDX col0
+    LDA line:AND #7:EOR #&FF:SEC:ADC stop:TAY ; how many lines
+    LDA BlitIn-1,Y:STA linejump+1
+    DEC stop
+.colloop
+    LDY stop
+.linejump
+    JMP linerun                         ; self-modified: for the lines wanted
+    ZA_CANJUMP linerun
+.linerun
+    FOR n = 0..7
+        LDA (from),Y:STA (out),Y
+        DEY
+    NEXT
+.lineend
+    LDA from:CLC:ADC #8:STA from
+    LDA out:CLC:ADC #8:STA out
+    BCC @+
+    INC out+1
+.@
+    CPX col1:INX:BCC colloop
+
+    LDA fromrow:CLC:ADC #BufferRow:STA fromrow
+    LDA rowat:CLC:ADC #LO(RowBytes):STA rowat
+    LDA rowat+1:ADC #HI(RowBytes):STA rowat+1
+    LDA line:AND #&F8:CLC:ADC #8:STA line
+    CMP end:BCS done
+    JMP rowloop
+.done
+    RTS
+
+.BlitIn
+    EQUB LO(linerun + (7..0)*((lineend-linerun) DIV 8))
+    ASSERT HI(linerun) == HI(lineend-1), "the jump's low byte is all that's patched"
+}
+
+\\ Draw an object's picture on what's in Buffer, where it's in the rectangle.
+\\
+\\ Inputs:
+\\     Y: the object
+\\     col0, col1, y0, y1
+\\
+\\ Outputs:
+\\     none
+
+.overlay
+{
+    ZA_AUTO2 picrow, art, mask, out, outrow
+    ZA_AUTO1 maskpages, colstep, linestep ; local: to the mask; from a column to the next; from a row to the next
+    ZA_AUTO1 from, to                   ; local: its columns that are in the rectangle, to one past
+    ZA_AUTO1 line, end                  ; local: its lines that are, to one past
+    ZA_AUTO1 stop                       ; local: where this row's lines stop
+
+    LDA NowCol,Y:CMP col0:BCS @+
+    LDA col0
+.@
+    STA from
+    LDX col1:INX:TXA
+    CMP NowEnd,Y:BCC @+
+    LDA NowEnd,Y
+.@
+    STA to
+    LDA NowY,Y:CMP y0:BCS @+
+    LDA y0
+.@
+    STA line
+    LDA NowY,Y:CLC:ADC #15:CMP y1:BCC @+
+    LDA y1
+.@
+    CLC:ADC #1:STA end
+
+    \\ the picture's first column, at line 0 of the first row
+
+    LDX NowPic,Y
+    LDA PicMask,X:STA maskpages
+    LDA PicHi,X:STA picrow+1
+    LDA PicLo,X:STA picrow
+    LDA line:AND #&F8:SEC:SBC NowY,Y
+    CPX #IdlePic:BCS cell
+    CLC:ADC #Pad                        ; -7 to 14
+    BPL @+
+    DEC picrow+1
+.@
+    CLC:ADC picrow:STA picrow
+    BCC @+
+    INC picrow+1
+.@
+    LDA #8:STA linestep
+    LDA #ColumnBytes
+    BNE steps                           ; (always)
+    ZA_UNREACHABLE
+.cell
+    ASL A:ASL A                         ; 0 or 8, to 0 or 32
+    CLC:ADC picrow:STA picrow
+    BCC @+
+    INC picrow+1
+.@
+    LDA #32:STA linestep
+    LDA #8
+.steps
+    STA colstep
+
+    LDA from:SEC:SBC NowCol,Y:TAX:BEQ atcolumn
+.columnloop
+    LDA picrow:CLC:ADC colstep:STA picrow
+    BCC @+
+    INC picrow+1
+.@
+    DEX:BNE columnloop
+.atcolumn
+
+    \\ the same place in Buffer
+
+    LDA y0:LSR A:LSR A:LSR A:STA stop
+    LDA line:LSR A:LSR A:LSR A:SEC:SBC stop:TAX
+    LDA from:SEC:SBC col0:ASL A:ASL A:ASL A
+    CLC:ADC BufferRows,X:STA outrow     ; (it's all in a page)
+    LDA #HI(Buffer):STA out+1
+
+.rowloop
+    LDA line:AND #&F8:STA stop
+    LDA end:SEC:SBC stop:CMP #8:BCC @+
+    LDA #8
+.@
+    STA stop
+    LDA picrow:STA art:STA mask
+    LDA picrow+1:STA art+1:CLC:ADC maskpages:STA mask+1
+    LDA outrow:STA out
+    LDX from
+    LDA line:AND #7:EOR #&FF:SEC:ADC stop:TAY ; how many lines
+    LDA LayerIn-1,Y:STA linejump+1
+    DEC stop
+.colloop
+    LDY stop
+.linejump
+    JMP linerun                         ; self-modified: for the lines wanted
+    ZA_CANJUMP linerun
+.linerun
+    FOR n = 0..7
+        LDA (out),Y:AND (mask),Y:ORA (art),Y:STA (out),Y
+        DEY
+    NEXT
+.lineend
+    LDA out:CLC:ADC #8:STA out
+    LDA art:CLC:ADC colstep:STA art:STA mask
+    BCC @+
+    INC art+1:INC mask+1
+.@
+    INX:CPX to:BNE colloop
+
+    LDA picrow:CLC:ADC linestep:STA picrow
+    BCC @+
+    INC picrow+1
+.@
+    LDA outrow:CLC:ADC #BufferRow:STA outrow
+    LDA line:AND #&F8:CLC:ADC #8:STA line
+    CMP end:BCS done
+    JMP rowloop
+.done
+    RTS
+
+.BufferRows
+    EQUB (0..3)*BufferRow
+.LayerIn
+    EQUB LO(linerun + (7..0)*((lineend-linerun) DIV 8))
+    ASSERT HI(linerun) == HI(lineend-1), "the jump's low byte is all that's patched"
+}

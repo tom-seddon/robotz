@@ -1,0 +1,874 @@
+\\ sprites.6502 - draw a pass's objects and shots on the one screen, without flicker: a byte changes once, from what it
+\\ showed to what it will. Shots alone are taken off and put back, while the beam's below the field.
+\\
+\\ Movers (the player, a robot walking, an explosion) go anywhere: columns of 4 pixels, in byte steps across, each
+\\ picture number standing for one place in the byte. Cells' pictures (robots waiting, generators) are on a tile.
+
+SECTION Vars
+.ObjX                                   ; what the game sets: across, in 2 pixels
+    SKIP Objects
+.ObjY                                   ; down, in lines
+    SKIP Objects
+.ObjPic                                 ; its picture; 0, not there. The player's: the even one of a pair
+    SKIP Objects
+.MoverList                              ; what's moved, come or gone, from the lowest up
+    SKIP Objects
+.WaitList                               ; what's to have another picture in the same place, or its first or last, likewise
+    SKIP Objects
+.NowY                                   ; what this pass draws, or if something's to wait, what it leaves
+    SKIP Objects
+.NowCol                                 ; this pass's: its first column, and its picture for that place in it
+    SKIP Objects
+.NowEnd                                 ; one past its last column
+    SKIP Objects
+.NowPic
+    SKIP Objects
+.WasCol                                 ; what's on the screen
+    SKIP Objects
+.WasY
+    SKIP Objects
+.WasPic
+    SKIP Objects
+.ShotOn                                 ; what the game sets: 0, not there
+    SKIP Shots
+.ShotX                                  ; across, in 2 pixels
+    SKIP Shots
+.ShotY
+    SKIP Shots
+.ShotTile                               ; the tiles its two lines are on
+    SKIP Shots
+.ShotTile2
+    SKIP Shots
+.ShotLo                                 ; the upper byte it's in, on the screen
+    SKIP Shots
+.ShotHi
+    SKIP Shots
+.ShotLo2                                ; and the lower
+    SKIP Shots
+.ShotHi2
+    SKIP Shots
+.ShotUnder                              ; what they showed
+    SKIP Shots
+.ShotUnder2
+    SKIP Shots
+.ShotOrder                              ; the shots on the screen, in the order they were drawn
+    SKIP Shots
+.LateShots                              ; those by a mover, drawn after it
+    SKIP Shots
+.List                                   ; the objects in a rectangle, in the order they're drawn
+    SKIP Objects
+.StepFrom                               ; by object, the list of what's different from its last picture; 0, all of it
+    SKIP Objects
+.Key                                    ; by object, the line it's on, or was if it's gone
+    SKIP Objects
+.Waited                                 ; by object, the passes it's been put off
+    SKIP Objects
+.NextPic                                ; by object, the picture it's to have, if there's time
+    SKIP Objects
+ALIGN &100
+.Busy                                   ; by tile: pass if there's a mover on it, or 1 less for a shot
+    SKIP MapColumns*MapRows
+ALIGN &100
+.Buffer                                 ; 6 columns by 4 character rows, as the screen has them
+    SKIP BufferRow*4
+ENDSECTION
+
+BufferRow = 6*8
+Patience = 8
+
+ZA_AUTO1 pass                           ; what marks a tile with a mover on; 1 less, with a shot. Never 0
+ZA_AUTO1 col0, col1, y0, y1             ; the rectangle to draw, inclusive: columns of 4 pixels, and lines
+ZA_AUTO1 obj                            ; the object it's for
+ZA_AUTO1 whole                          ; 1 if all of obj is in it
+ZA_AUTO1 leaving                        ; how many are to go, once there's time
+ZA_AUTO1 promoted                       ; 1 once this pass has taken one that's waited long enough
+ZA_AUTO1 shotson                        ; how many are in ShotOrder
+ZA_AUTO1 listed                         ; how many are in List
+
+\\ Draw a pass: whatever's different from what's on the screen. The beam comes back to line 0 15,360 cycles after it leaves
+\\ the field, so what it reaches first goes first: shots with no mover by them, then movers from the top down.
+\\
+\\ What moves is always drawn. A new picture in the same place, or the first or the last, waits for the next pass if the beam
+\\ would catch it, or DrawLines is up: what was there stays till then. Once it's waited Patience passes it's treated as moving.
+\\
+\\ Inputs:
+\\     ObjX, ObjY, ObjPic, ShotOn, ShotX, ShotY
+\\
+\\ Outputs:
+\\     none
+
+.draw_sprites
+{
+    ZA_AUTO1 movers, waits              ; local: how many are in MoverList and WaitList
+    ZA_AUTO1 lates                      ; local: how many are in LateShots
+
+    \\ shots off, the last drawn first
+
+    {
+        ZA_AUTO2 at
+        LDY #0
+        LDX shotson:BEQ alloff
+    .offloop
+        DEX:STX shotson
+        LDA ShotOrder,X:TAX
+        LDA ShotLo2,X:STA at:LDA ShotHi2,X:STA at+1
+        LDA ShotUnder2,X:STA (at),Y
+        LDA ShotLo,X:STA at:LDA ShotHi,X:STA at+1
+        LDA ShotUnder,X:STA (at),Y
+        LDX shotson:BNE offloop
+    .alloff
+    }
+
+    LDX pass:INX:CPX #&FF:BNE @+
+    LDX #1
+.@
+    STX pass
+    LDA #0:STA Busy-1,X:STA Busy,X      ; (X odd) an old mark goes before its number comes round again
+
+    \\ the tiles with a shot on
+
+    LDX #Shots-1
+.shotloop
+    LDA ShotOn,X:BEQ nextshot
+    LDA ShotY,X:LSR A:LSR A:LSR A:LSR A:TAY
+    LDA ShotX,X:LSR A:LSR A:LSR A
+    CLC:ADC MapRow,Y:STA ShotTile,X:TAY
+    LDA pass:STA Busy,Y
+    LDA ShotY,X:AND #15:CMP #15:BNE onetile
+    TYA:ADC #MapColumns-1:TAY           ; (C set) its second line's on the tile below
+    LDA pass:STA Busy,Y
+.onetile
+    TYA:STA ShotTile2,X
+.nextshot
+    DEX:BPL shotloop
+    INC pass
+
+    \\ pictures and columns, what's different, and the tiles that movers are on or leaving
+
+    LDA #0:STA movers:STA waits:STA leaving:STA promoted
+    LDX #Objects-1
+    BNE placeloop                       ; (always)
+    ZA_UNREACHABLE
+
+.gone
+    TYA:STA NowPic,X
+    LDA WasPic,X:BEQ nextplace
+    LDA WasY,X:STA NowY,X:STA Key,X
+    LDA WasCol,X:STA NowCol,X
+    LDA WasPic,X:CMP #ExplosionPic:BCC moved
+    INC leaving
+    JMP waiting
+
+.mover                                  ; the player: the one 2 pixels along?
+    LDA ObjX,X:LSR A:BCC placed
+    INY
+.placed
+    TYA:STA NowPic,X
+    LDA NowCol,X:CLC:ADC PicCols,Y:STA NowEnd,X
+    TYA:CMP WasPic,X:BNE moved
+    LDA NowCol,X:CMP WasCol,X:BNE moved
+    LDA NowY,X:CMP WasY,X:BNE moved
+    JSR mark_mover                      ; it's stopped
+    JMP nextplace
+.moved
+    JSR mark_mover
+    LDY movers:INC movers
+    LDA #LO(MoverList):JSR insert
+
+.nextplace
+    DEX:BPL placeloop
+    JMP allplaced
+
+.placeloop
+    LDY ObjPic,X:BEQ gone
+    LDA ObjY,X:STA NowY,X:STA Key,X
+    LDA ObjX,X:LSR A:STA NowCol,X
+    CPY #ExplosionPic:BCC mover
+
+    LDA WasPic,X:BEQ arrives            ; if it's in the same place, it keeps its old picture for now
+    CMP #ExplosionPic:BCC blownup
+    LDA NowCol,X:CMP WasCol,X:BNE steps
+    LDA NowY,X:CMP WasY,X:BNE steps
+    TYA:CMP WasPic,X:BEQ same
+.waiting
+    LDA Waited,X:CMP #Patience:BCS patient
+.putoff
+    TYA:STA NextPic,X
+    LDY waits:INC waits
+    TXA:STA WaitList,Y
+    LDY WasPic,X
+.same
+    TYA:STA NowPic,X:BEQ nextplace
+    CMP #IdlePic:BCS nextplace          ; a cell marks nothing
+    JSR mark_mover                      ; an explosion, or a robot between one tile and the next
+    JMP nextplace
+
+.arrives                                ; or none
+    LDA NowCol,X:CLC:ADC PicCols,Y:STA NowEnd,X
+    CPY #IdlePic:BCS waiting
+    JSR new_rectangle:JSR mark_tiles
+    LDY ObjPic,X
+    JMP waiting
+
+.steps                                  ; a robot walking; or further than that, it goes, and next pass arrives
+    LDA NowCol,X:SEC:SBC WasCol,X:CLC:ADC #1:CMP #3:BCS jumps
+    LDA NowY,X:SEC:SBC WasY,X:CLC:ADC #2:CMP #5:BCS jumps
+.blownup                                ; the player, now an explosion
+    JMP placed
+.jumps
+    LDY #0
+    JMP gone
+
+.patient                                ; it's waited long enough: it goes with what moves
+    LDA promoted:BNE wait               ; but one a pass, so there's time
+    INC promoted
+    TYA:STA NowPic,X
+    JMP moved
+.wait
+    JMP putoff
+.allplaced
+
+    \\ shots with no mover by them
+
+    LDX #0:STX lates
+.earlyloop
+    LDA ShotOn,X:BEQ nextearly
+    LDA pass
+    LDY ShotTile,X:CMP Busy,Y:BEQ late
+    LDY ShotTile2,X:CMP Busy,Y:BEQ late
+    JSR draw_shot
+.nextearly
+    INX:CPX #Shots:BNE earlyloop
+    BEQ earlydone                       ; (always)
+    ZA_UNREACHABLE
+.late
+    LDY lates:INC lates
+    TXA:STA LateShots,Y
+    JMP nextearly
+
+    \\ movers
+
+.earlydone
+    LDY movers:BEQ moversdone
+.moverloop
+    DEY:STY movers
+    LDX MoverList,Y
+    LDA #0:STA StepFrom,X
+    JSR draw_changed
+    LDY movers:BNE moverloop
+.moversdone
+
+    \\ an explosion's next picture, if there's time for that before the shots over it
+
+    LDX waits:BEQ explosiondone
+.explosionloop
+    LDY WaitList-1,X
+    LDA NextPic,Y:CMP #WalkPic:BCS nextexplosion
+    LDA WasPic,Y:CMP #WalkPic:BCS nextexplosion ; (what's going is 0 next)
+    LDA &FE69:EOR #&FF:CMP #(120+16-draw_next.WholeLines) DIV 4:BCS explosiondone ; (no shot's above line 16)
+    DEC waits
+    LDY waits
+    LDA WaitList-1,X:PHA
+    LDA WaitList,Y:STA WaitList-1,X     ; (the last takes its place)
+    PLA:TAX
+    LDA NextPic,X:STA NowPic,X
+    LDA #0:STA StepFrom,X
+    JSR draw_changed
+    LDX #1
+.nextexplosion
+    DEX:BNE explosionloop
+.explosiondone
+
+    \\ the late shots, each marking its tiles as having one
+
+    LDX lates:BEQ latesdone
+.lateloop
+    DEX:STX lates
+    LDA LateShots,X:TAX
+    JSR draw_shot
+    LDY ShotTile2,X
+    LDA pass:SEC:SBC #1:STA Busy,Y
+    LDY ShotTile,X:STA Busy,Y
+    LDX lates:BNE lateloop
+.latesdone
+
+    \\ new pictures in the same place, from the top down
+
+    LDA waits:BEQ done
+    LDY #0
+.sortloop                               ; each into its place among those before it
+    LDX WaitList,Y
+    STY sorted
+    LDA #LO(WaitList):JSR insert
+    LDY sorted:INY
+    CPY waits:BNE sortloop
+.waitloop
+    LDY waits:DEY:STY waits
+    LDX WaitList,Y
+    JSR draw_next
+    LDA waits:BNE waitloop
+.done
+    RTS
+
+    ZA_AUTO1 sorted                     ; local
+}
+
+\\ Draw an object's new picture, if it can be done before the beam's there, and there's no shot on it.
+\\
+\\ Inputs:
+\\     X: the object
+\\     NextPic,X: its new picture
+\\
+\\ Outputs:
+\\     none
+
+.draw_next
+{
+    ZA_AUTO1 limit                      ; local: 4 lines each
+    ZA_AUTO1 on                         ; local: 0 if there's a mover on its tile, &FF for a shot
+
+    LDA NextPic,X:STA NowPic,X
+    JSR step_from
+    LDA NowY,X:LSR A:LSR A:STA limit
+    LSR A:LSR A:TAY
+    LDA #(DrawLines-120) DIV 4          ; and it's to be done in DrawLines, to leave time for the game
+    CMP limit:BCS @+
+    STA limit
+.@
+    LDA NowCol,X:LSR A:LSR A:CLC:ADC MapRow,Y:TAY
+    LDA Busy,Y:SEC:SBC pass:STA on
+    CMP #&FF:BEQ keep
+
+    LDA NowPic,X:CMP #IdlePic:BCC over  ; not on a tile, or not laid out as a tile is
+    LDA WasPic,X:BEQ @+
+    CMP #IdlePic:BCC over
+.@
+    LDA leaving:BNE over                ; what was on its tile may not have gone yet
+    LDA on:BEQ over
+
+    LDA #(120-TileLines) DIV 4
+    JSR in_time:BCS keep
+    STX obj
+    TXA:TAY:JSR draw_cell
+    LDX obj
+    JMP drawn
+
+.over
+    LDA NowPic,X:CMP #IdlePic:BCS onetile ; anything but a cell's on up to four
+    LDA pass:SEC:SBC #1
+    CMP Busy+1,Y:BEQ keep
+    CMP Busy+MapColumns,Y:BEQ keep
+    CMP Busy+MapColumns+1,Y:BEQ keep
+.onetile
+    LDY StepFrom,X:BEQ @+
+    LDA #(120-StepLines) DIV 4
+    BNE time                            ; (always)
+.@
+    LDA #(120-WholeLines) DIV 4
+.time
+    JSR in_time:BCS keep
+    JMP draw_changed
+.keep
+    INC Waited,X
+    LDA WasPic,X:STA NowPic,X
+    RTS
+
+.in_time                                ; C clear if there's time
+    CLC:ADC limit:STA limit
+    LDA &FE69:EOR #&FF                  ; user VIA T2, high: 256 us each since the beam left the field
+    CMP limit
+    RTS
+
+    DrawLines = 220                     ; 28,160 cycles
+    TileLines = 16                      ; the most that drawing takes, in lines: a tile with nothing on it
+    StepLines = 36                      ; a step with something on it
+    WholeLines = 72                     ; and all of a picture, with 4 others over it
+}
+
+\\ Mark the tiles that a mover's on, or leaving.
+\\
+\\ Inputs:
+\\     X: the object
+\\
+\\ Outputs:
+\\     X: preserved
+
+.mark_mover
+{
+    JSR rectangle:BEQ one
+    JSR old_rectangle
+    JSR mark_tiles
+    JSR new_rectangle
+.one
+    JMP mark_tiles
+}
+
+\\ Draw what's different of an object that's moved, or has something over it.
+\\
+\\ Inputs:
+\\     X: the object
+\\     StepFrom,X: as step_from says
+\\
+\\ Outputs:
+\\     none
+
+.draw_changed
+{
+    ZA_AUTO2 list
+    STX obj
+    LDY StepFrom,X:BNE step
+    JSR redraw
+.objdrawn
+    LDX obj
+    JMP drawn
+
+.step                                   ; only the rectangle that's different
+    LDA StepLo-IdlePic-1,Y:STA list
+    LDA StepHi-IdlePic-1,Y:STA list+1
+    LDY #StepBytes-2
+    LDA (list),Y:PHA
+    LSR A:LSR A:LSR A:LSR A:CLC:ADC NowY,X:STA y0
+    PLA:AND #15:CLC:ADC NowY,X:STA y1
+    INY
+    LDA (list),Y:PHA
+    LSR A:LSR A:LSR A:LSR A:CLC:ADC NowCol,X:STA col0
+    PLA:AND #15:CLC:ADC NowCol,X:STA col1
+    LDA #0:STA whole
+    JSR draw_rectangle
+    JMP objdrawn
+}
+
+\\ Object X is on the screen as this pass has it.
+
+.drawn
+{
+    LDA NowPic,X:STA WasPic,X
+    LDA NowCol,X:STA WasCol,X
+    LDA NowY,X:STA WasY,X
+    LDA #0:STA Waited,X
+    RTS
+}
+
+\\ Is a cell's picture a step on from its last?
+\\
+\\ Inputs:
+\\     X: the object
+\\
+\\ Outputs:
+\\     StepFrom,X: 1 more than the picture whose list says what's different; 0, draw all of it
+\\     X: preserved
+
+.step_from
+{
+    LDA WasPic,X:CMP #IdlePic:BCC anew
+    CMP #GeneratorPic:BCS generator
+    TAY:INY:TYA                         ; a robot: the next picture, or from the last to the first?
+    CMP NowPic,X:BEQ stepped
+    DEY:CPY lastidle:BNE anew
+    LDA NowPic,X:CMP #IdlePic:BNE anew
+    INY:BNE stepped                     ; (always)
+    ZA_UNREACHABLE
+.generator
+    SEC:SBC NowPic,X                    ; up or down one: its list is the lower's
+    BEQ anew
+    LDY WasPic,X
+    CMP #&FF:BNE @+
+    INY
+.@
+    CMP #&FF:BEQ stepped
+    CMP #1:BNE anew
+.stepped
+    TYA:BNE keep                        ; (always)
+    ZA_UNREACHABLE
+.anew
+    LDA #0
+.keep
+    STA StepFrom,X
+    RTS
+}
+
+\\ Put an object in a list that's drawn from the end, so those highest on the screen go last.
+\\
+\\ Inputs:
+\\     A: the list, low
+\\     Y: how many are in it
+\\     X: the object
+\\
+\\ Outputs:
+\\     X: preserved
+
+.insert
+{
+    STA readloop+1:STA read+1:STA write+1:STA put+1
+    STX obj
+    CPY #0:BEQ last
+.loop
+    DEY
+.readloop
+    LDX MoverList,Y                     ; self-modified: the list
+    LDA Key,X
+    LDX obj
+    CMP Key,X:BCS after
+.read
+    LDA MoverList,Y                     ; self-modified: likewise
+    INY
+.write
+    STA MoverList,Y                     ; self-modified: likewise
+    DEY:BNE loop
+    BEQ last                            ; (always)
+    ZA_UNREACHABLE
+.after
+    INY
+.last
+    TXA
+.put
+    STA MoverList,Y                     ; self-modified: likewise
+    RTS
+    ASSERT HI(MoverList) == HI(WaitList+Objects-1), "the low byte is all that's patched"
+}
+
+\\ Mark the tiles that a rectangle's on as having a mover.
+\\
+\\ Inputs:
+\\     col0, col1, y0, y1
+\\
+\\ Outputs:
+\\     X: preserved
+
+.mark_tiles
+{
+    ZA_AUTO1 left, right, at, last, end ; local
+    LDA col0:LSR A:LSR A:STA left
+    LDA col1:LSR A:LSR A:STA right
+    LDA y1:LSR A:LSR A:LSR A:LSR A:TAY
+    LDA MapRow,Y:STA last
+    LDA y0:LSR A:LSR A:LSR A:LSR A:TAY
+    LDA MapRow,Y
+.rowloop
+    STA at
+    CLC:ADC left:STA end
+    LDA at:ADC right:TAY                ; (C clear)
+    LDA pass
+.tileloop
+    STA Busy,Y
+    CPY end:BEQ rowdone
+    DEY
+    JMP tileloop
+.rowdone
+    LDA at:CMP last:BEQ done
+    CLC:ADC #MapColumns:BCC rowloop     ; (always)
+.done
+    RTS
+}
+
+\\ Put a shot on, keeping what's under it. It's 2 pixels square, so in one byte across.
+\\
+\\ Inputs:
+\\     X: the shot
+\\
+\\ Outputs:
+\\     X: preserved
+\\     ShotLo, ShotHi, ShotLo2, ShotHi2, ShotUnder, ShotUnder2, ShotOrder: for taking it off
+
+.draw_shot
+{
+    ZA_AUTO2 at
+    ZA_AUTO1 keep, bits                 ; local: the byte's other pixels, and the shot's
+
+    LDY shotson:INC shotson
+    TXA:STA ShotOrder,Y
+    LDA ShotX,X:LSR A
+    LDY #&33:STY keep:LDY #&CC:BCC @+
+    STY keep:LDY #&33
+.@
+    STY bits
+    LDY #0:STY at+1
+    ASL A:ASL A:ROL at+1:ASL A:ROL at+1 ; (a column's under 80: the first shifts out 0)
+    STA at
+    LDA ShotY,X:LSR A:LSR A:LSR A:TAY
+    LDA ShotY,X:AND #7:ORA at
+    CLC:ADC RowLo,Y:STA at:STA ShotLo,X
+    LDA at+1:ADC RowHi,Y:STA at+1:STA ShotHi,X
+    LDY #0
+    LDA (at),Y:STA ShotUnder,X
+    AND keep:ORA bits:STA (at),Y
+
+    LDA ShotY,X:AND #7:CMP #7           ; C set: the next line's in the row below
+    LDA at:BCS rowbelow
+    ADC #1:STA at:STA ShotLo2,X         ; (no carry out: 8 lines are in a page)
+    LDA at+1
+.second
+    STA ShotHi2,X
+    LDA (at),Y:STA ShotUnder2,X
+    AND keep:ORA bits:STA (at),Y
+    RTS
+
+.rowbelow
+    ADC #LO(RowBytes-7)-1:STA at:STA ShotLo2,X ; (C set)
+    LDA at+1:ADC #HI(RowBytes-7):STA at+1
+    BNE second                          ; (always)
+}
+
+\\ Draw a cell's picture on its tile, with nothing else there: all of it, or what's different.
+\\
+\\ Inputs:
+\\     Y: the object
+\\
+\\ Outputs:
+\\     none
+
+.draw_cell
+{
+    ZA_AUTO2 tile, screen, art, mask
+    ZA_AUTO1 list                       ; local: the object
+
+    STY list
+    LDX NowPic,Y
+    LDA PicLo,X:STA art:STA mask
+    LDA PicHi,X:STA art+1
+    CLC:ADC PicMask,X:STA mask+1
+
+    LDA NowCol,Y:LSR A:LSR A:PHA        ; the tile's column
+    LSR A:LSR A:LSR A:STA screen+1      ; 32 bytes each: at most 608
+    LDA NowCol,Y:ASL A:ASL A:ASL A:STA screen
+    LDA NowY,Y:LSR A:LSR A:LSR A:TAX
+    LDA screen:CLC:ADC RowLo,X:STA screen
+    LDA screen+1:ADC RowHi,X:STA screen+1
+    TXA:LSR A:TAX
+    PLA:CLC:ADC MapRow,X:TAX
+    LDY Map,X
+    LDA TileLo,Y:STA tile
+    LDA TileHi,Y:STA tile+1
+
+    LDX list
+    LDY StepFrom,X:BEQ all
+    LDA StepLo-IdlePic-1,Y:STA upperloop+1:STA lowerloop+1
+    LDA StepHi-IdlePic-1,Y:STA upperloop+2:STA lowerloop+2
+    LDX #0
+    BEQ upperloop                       ; (always)
+.upper
+    LDA (tile),Y:AND (mask),Y:ORA (art),Y:STA (screen),Y
+.upperloop
+    LDY &FFFF,X:INX                     ; self-modified: the list
+    CPY #&FF:BNE upper
+    LDA screen:CLC:ADC #LO(RowBytes-32):STA screen
+    LDA screen+1:ADC #HI(RowBytes-32):STA screen+1
+    BNE lowerloop                       ; (always)
+.lower
+    LDA (tile),Y:AND (mask),Y:ORA (art),Y:STA (screen),Y
+.lowerloop
+    LDY &FFFF,X:INX                     ; self-modified: likewise
+    CPY #&FF:BNE lower
+    RTS
+
+.all
+    JSR half
+    LDA tile:ORA #32:STA tile
+    LDA art:CLC:ADC #32:STA art:STA mask
+    BCC @+
+    INC art+1:INC mask+1
+.@
+    LDA screen:CLC:ADC #LO(RowBytes):STA screen
+    LDA screen+1:ADC #HI(RowBytes):STA screen+1
+
+.half
+    LDY #31
+.byteloop
+    FOR n = 1..8
+        LDA (tile),Y:AND (mask),Y:ORA (art),Y:STA (screen),Y
+        DEY
+    NEXT
+    BPL byteloop
+    RTS
+}
+
+\\ Draw where an object is and was.
+\\
+\\ Inputs:
+\\     obj, X: the object
+\\
+\\ Outputs:
+\\     none
+
+.redraw
+{
+    JSR rectangle:BEQ one
+    JSR old_rectangle
+    JSR draw_rectangle
+    LDX obj
+    JSR new_rectangle
+.one
+    JMP draw_rectangle
+}
+
+\\ The rectangle where an object was: rectangle, below, says more.
+
+.old_rectangle
+{
+    LDA WasCol,X:STA col0
+    LDY WasPic,X
+    CLC:ADC PicCols,Y:TAY:DEY:STY col1
+    LDA WasY,X:STA y0
+    CLC:ADC #15:STA y1
+    LDA #0:STA whole
+    RTS
+}
+
+\\ The rectangle where an object is and was, if they're no more than a step apart. The picture's clear lines cover 2 lines'
+\\ move.
+\\
+\\ Inputs:
+\\     X: the object
+\\
+\\ Outputs:
+\\     Z set: col0, col1, y0, y1, whole
+\\     Z clear: they're too far apart, so old_rectangle and new_rectangle's are what's wanted
+\\     X: preserved
+
+.rectangle
+{
+    LDY WasPic,X:BEQ new_rectangle
+    LDA NowPic,X:BEQ old_rectangle
+    LDA NowCol,X:SEC:SBC WasCol,X
+    CLC:ADC #1:CMP #3:BCS apart
+    LDA NowY,X:SEC:SBC WasY,X
+    CLC:ADC #2:CMP #5:BCS apart
+
+    LDA WasCol,X:STA col0
+    CLC:ADC PicCols,Y:STA col1          ; one past, for now
+    LDA NowCol,X:CMP col0:BCS @+
+    STA col0
+.@
+    LDA NowEnd,X:CMP col1:BCS @+
+    LDA col1
+.@
+    TAY:DEY:STY col1
+    LDY #1:STY whole
+    LDA NowY,X:CMP WasY,X:BCS below
+    STA y0
+    LDA WasY,X:CLC:ADC #15:STA y1
+    LDA #0
+    RTS
+.below
+    ADC #14:STA y1                      ; (C set)
+    LDA WasY,X:STA y0
+    LDA #0
+    RTS
+.apart
+    LDA #1
+    RTS
+}
+
+\\ The rectangle where it is.
+
+.new_rectangle
+{
+    LDA #1:STA whole
+    LDA NowCol,X:STA col0
+    LDY NowEnd,X:DEY:STY col1
+    LDA NowY,X:STA y0
+    CLC:ADC #15:STA y1
+    LDA #0
+    RTS
+}
+
+\\ Draw all that's in a rectangle: straight to the screen if that's no more than obj, by way of Buffer if it is.
+\\
+\\ Inputs:
+\\     col0, col1, y0, y1
+\\     obj, whole
+\\
+\\ Outputs:
+\\     none
+
+.draw_rectangle
+{
+    ZA_AUTO1 lines                      ; local: an object starting this far or more above the end is clear of it
+
+    LDA y1:SEC:SBC y0:ADC #15:STA lines ; (C set: 16)
+    LDX #0
+    LDY #0
+.objectloop
+    LDA NowPic,Y:BEQ nextobject
+    LDA col1:CMP NowCol,Y:BCC nextobject
+    LDA col0:CMP NowEnd,Y:BCS nextobject
+    LDA y1:SEC:SBC NowY,Y:CMP lines:BCS nextobject
+    TYA:STA List,X
+    INX
+.nextobject
+    INY:CPY #Objects:BNE objectloop
+    STX listed
+
+    LDY #&FF:STY paint.first            ; no picture
+    CPX #0:BEQ straight
+    LDX List:CPX obj:BNE several
+    LDA whole:BEQ several
+    LDY NowPic,X:CPY #IdlePic:BCS several
+
+    \\ obj's the lowest: its picture goes on with the tiles
+
+    LDA NowCol,X:STA paint.first
+    LDA NowEnd,X:STA paint.last
+    LDA PicMask,Y:STA paint.maskpages
+    LDA y0:AND #&F8:CLC:ADC #Pad
+    SEC:SBC NowY,X                      ; from the picture's top to the first row's: under 0 if C's clear
+    PHP
+    CLC:ADC PicLo,Y:STA paint.picrow
+    LDA PicHi,Y:ADC #0
+    PLP:BCS @+
+    SBC #0                              ; (C clear: 1 less)
+.@
+    STA paint.picrow+1
+    LDA #1:CMP listed:BNE layers
+.straight
+    JSR screen_address
+    LDA #LO(RowBytes):STA paint.rowstep
+    LDA #HI(RowBytes):STA paint.rowstep+1
+    JMP paint
+
+.several
+    LDA #0
+.layers
+    STA layer                           ; the first that's still to go on
+    LDA #LO(Buffer):STA rowat:LDA #HI(Buffer):STA rowat+1
+    LDA #BufferRow:STA paint.rowstep
+    LDA #0:STA paint.rowstep+1
+    JSR paint
+    LDX layer
+.layerloop
+    LDY List,X
+    JSR overlay
+    LDX layer
+    INX:STX layer
+    CPX listed:BCC layerloop
+    JMP blit
+
+    ZA_AUTO1 layer
+}
+
+ZA_AUTO2 rowat                          ; where the rectangle's first column is, in a character row
+
+\\ The rectangle's place on the screen.
+\\
+\\ Inputs:
+\\     col0, y0
+\\
+\\ Outputs:
+\\     rowat
+\\     A, Y: corrupted
+
+.screen_address
+{
+    LDA y0:LSR A:LSR A:LSR A:TAY
+    LDA #0:STA rowat+1
+    LDA col0
+    ASL A:ASL A:ROL rowat+1:ASL A:ROL rowat+1 ; (a column's under 80: the first shifts out 0)
+    CLC:ADC RowLo,Y:STA rowat
+    LDA rowat+1:ADC RowHi,Y:STA rowat+1
+    RTS
+}
+
+.RowLo
+    EQUB LO(ScreenBase + (0..<ScreenRows)*RowBytes)
+.RowHi
+    EQUB HI(ScreenBase + (0..<ScreenRows)*RowBytes)

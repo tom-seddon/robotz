@@ -1,0 +1,93 @@
+\\ level.6502 - unpack a level and draw it.
+
+\\ Start a level's picture: its map, its robots' pictures, and the screen, which is blank meanwhile.
+\\
+\\ Inputs:
+\\     level: 0 to Levels-1
+\\
+\\ Outputs:
+\\     Map, RobotPics: the level's
+\\     every object and shot: gone, and not on the screen
+
+ZA_AUTO1 level
+ZA_AUTO1 lastidle                       ; its robots' last waiting picture
+
+.show_level
+{
+    LDA #8:STA &FE00:LDA #&F0:STA &FE01 ; CRTC R8: display off
+
+    LDA level:ASL A:TAX
+    LDA #LO(PackedMaps):CLC:ADC MapStart,X:STA src
+    LDA #HI(PackedMaps):ADC MapStart+1,X:STA src+1
+    LDA #LO(Map):STA dst:LDA #HI(Map):STA dst+1
+    JSR unpack
+
+    LDX level:LDY LevelType,X
+    LDA IdleFrames,Y:CLC:ADC #IdlePic-1:STA lastidle
+    TYA:ASL A:TAX
+    LDA #LO(PackedRobots):CLC:ADC RobotStart,X:STA src
+    LDA #HI(PackedRobots):ADC RobotStart+1,X:STA src+1
+    LDA #LO(RobotPics):STA dst:LDA #HI(RobotPics):STA dst+1
+    JSR unpack
+
+    LDA #0:STA shotson
+    LDX #Objects-1
+.objectloop
+    STA ObjPic,X:STA WasPic,X
+    DEX:BPL objectloop
+    LDX #Shots-1
+.shotloop
+    STA ShotOn,X
+    DEX:BPL shotloop
+
+    JSR draw_level
+
+    LDA #LO(PackedStatus):STA src:LDA #HI(PackedStatus):STA src+1
+    LDA #LO(ScreenBase+24*RowBytes):STA dst:LDA #HI(ScreenBase+24*RowBytes):STA dst+1
+    JSR unpack
+
+    LDA #8:STA &FE00:LDA #&C0:STA &FE01 ; and on, without the cursor
+    RTS
+}
+
+\\ Draw the level's tiles.
+\\
+\\ Inputs:
+\\     Map
+\\
+\\ Outputs:
+\\     none
+
+.draw_level
+{
+    ZA_AUTO2 tile, screen
+    ZA_AUTO1 mapat                      ; local: where in Map this row's tiles are
+    ZA_AUTO1 half                       ; local: 32 for the row's lower half
+
+    LDA #LO(ScreenBase):STA screen:LDA #HI(ScreenBase):STA screen+1
+    LDA #0:STA mapat:STA half
+.tileloop
+    LDX mapat:LDY Map,X
+    LDA TileLo,Y:ORA half:STA tile
+    LDA TileHi,Y:STA tile+1
+    LDY #31
+.byteloop
+    LDA (tile),Y:STA (screen),Y
+    DEY:BPL byteloop
+    LDA screen:CLC:ADC #32:STA screen
+    BCC @+
+    INC screen+1
+.@
+    INX:STX mapat
+    LDA RowEnd,X:BEQ tileloop           ; (not at a row's end)
+    LDA half:EOR #32:STA half
+    BEQ lower
+    TXA:SEC:SBC #MapColumns:STA mapat   ; the same tiles' lower halves
+    JMP tileloop
+.lower
+    CPX #MapColumns*MapRows:BNE tileloop
+    RTS
+
+.RowEnd
+    EQUB (0..MapColumns*MapRows) MOD MapColumns == 0
+}
