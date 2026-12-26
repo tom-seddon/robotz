@@ -9,7 +9,7 @@ A port of the freeware Atari ST game in `orig/robotz`. Use the `beeb-baron` skil
   EmuTOS slows it, and once gave us a wrong figure.
 - **Measure, don't recall**, and say what a number was measured on. Mark the rest as estimates.
 - `make -j2 check` after any change; it takes about 10 seconds (minutes the first time). Keep checks quick: split them into runs at once.
-- **Linux and macOS both**, for CI: POSIX sh, no BSD- or GNU-only flags, `PYTHON3` never assumed.
+- **Linux and macOS both** (CI only builds on Linux): POSIX sh, no BSD- or GNU-only flags, `PYTHON3` never assumed.
 - 6502 is NMOS: the target is a Model B with 32K of sideways RAM. jsbeeb models: `B-DFS1.2`, `B1770`, `Master`.
 - `submodules/beeb-port-kit` (skills linked into `.claude/skills`) is advice; this project's decisions come first. Its
   harnesses run on our jsbeeb with `JSBEEB_SRC=$PWD/node_modules/jsbeeb/src`. Useful and not merged there: its PRs 16 and

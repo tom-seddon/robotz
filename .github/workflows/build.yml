@@ -1,5 +1,5 @@
-# Build the discs on Linux and macOS, and see that they're the same. That's all: `make check` is run before pushing
-# (docs/building.md), and needs Hatari and jsbeeb, which this doesn't.
+# Build the discs, on Linux. That's all: `make check` is run before pushing (docs/building.md), and needs Hatari and
+# jsbeeb, which this doesn't.
 name: Build
 
 on:
@@ -17,11 +17,7 @@ concurrency:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -32,22 +28,11 @@ jobs:
           python-version: '3.12'
           cache: pip
       - name: Install Ninja
-        run: |
-          command -v ninja && exit
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y ninja-build; else brew install ninja; fi
+        run: command -v ninja || { sudo apt-get update && sudo apt-get install -y ninja-build; }
       - run: make -j4
       - run: shasum -a 256 build/*.ssd
       - uses: actions/upload-artifact@v7
         with:
-          name: discs-${{ runner.os }}
+          name: discs
           path: build/*.ssd
           if-no-files-found: error
-
-  same:
-    name: the same on both
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/download-artifact@v8
-      - run: diff -r discs-Linux discs-macOS

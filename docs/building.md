@@ -81,7 +81,7 @@ make nothing but ask Ninja, and a fresh clone.
   its inputs were changed at random by up to a millionth, far more than one processor's rounding differs from another's, and
   the same 305 frames came out. If that's all that's different, the disc still works, and `make check-sound` should pass.
 - **The hashes are for the commit that last changed those files.** Anything that changes the game changes them: `make expected`
-  notes them again. Both can go once CI has compared Linux's with macOS's.
+  notes them again. They're how Linux's discs are compared with macOS's: CI only has Linux.
 - **Hatari**: built without a desktop (`SDL_VIDEODRIVER=dummy`), and driven by its debugger's scripts from `tools/st.py`. CMake
   uses other libraries it finds, such as readline, PNG, PortMidi and udev; none is needed.
 - **Slow or few cores**: `make -j3 check` can have 26 jsbeeb runs going at once. Each has 10 minutes (`Limit` in
@@ -92,12 +92,11 @@ make nothing but ask Ninja, and a fresh clone.
 
 ### CI
 
-`.github/workflows/build.yml` builds the discs on Ubuntu 24.04 and macOS at each push, keeps them as artifacts, and sees that
-the two systems' are the same. **It doesn't run the checks** (decision 24): run `make -j2 check` before pushing. So it needs no
+`.github/workflows/build.yml` builds the discs on Ubuntu 24.04 at each push, and keeps them as an artifact. **It doesn't run the checks** (decision 24): run `make -j2 check` before pushing. So it needs no
 Hatari or Node, and fetches only the two submodules that the discs do. A push that only changes `docs/` or a `.md` starts nothing,
 and a new push stops the last one's.
 
-**It hasn't run on GitHub yet.** Its Linux steps have been run by hand from a fresh clone, on 4 CPUs without Node: 35 seconds.
+**It hasn't run on GitHub yet.** Its steps have been run by hand from a fresh clone, on 4 CPUs without Node: 35 seconds.
 The repository's public, so its logs and artifacts can be seen by anybody.
 
 From nothing, the checks took 9 minutes on those 4 CPUs, most of it building Hatari and making the games they play.
