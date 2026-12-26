@@ -19,6 +19,9 @@ ZA_AUTO1 joystick                       ; 1: the joystick started this game, so 
     JSR start_level
     LDA #0:STA due
     JSR next_frame
+    LDA joystick:BEQ play_pass
+    JSR read_joystick                   ; what it was last asked for is anybody's guess: ask how far across, and a frame for it
+    JSR next_frame
     JMP play_pass
 
 .passloop

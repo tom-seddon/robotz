@@ -188,6 +188,34 @@ async function rest(model) {
         expect(`joystick ${what}`, ways, want);
     }
     axes[0] = axes[1] = 0x8000;
+    // A level's first pass has the stick's ways right too, however it was come to
+    let first = [], loaded = false, then;                  // (`then` once the rules are done: they change these too)
+    cpu.debugInstruction.add((pc) => {
+        if (pc === at.start_level) loaded = true;
+        else if (pc === at["main.stickread"] && loaded) first.push(peek("stick") & 15), loaded = false;
+        else if (pc === at["main.rulesdone"] && then) then(), then = undefined;
+    });
+    for (const [across, down, want, way] of [[0xffff, 0x8000, 4, "left"], [0, 0x8000, 8, "right"], [0x8000, 0xffff, 1, "up"],
+        [0x8000, 0, 2, "down"], [0x8000, 0x8000, 0, "middle"]]) {
+        axes[0] = across, axes[1] = down;
+        for (const [route, go] of [
+            ["a life lost", () => (then = () => { s.writeMemory(at.finished, [0]), s.writeMemory(at.lives, [4]), s.writeMemory(at.dying, [5]); })],
+            ["a level finished", () => (then = () => { s.writeMemory(at.dying, [0]), s.writeMemory(at.finished, [1]); })],
+            ["a new game", async () => {
+                hold(Keys.escape, true), await s.runFrames(5), hold(Keys.escape, false);
+                await s.runFrames(80);
+                await start((on) => cpu.sysvia.setJoystickButton(0, on));
+            }],
+        ]) {
+            first = [];
+            await go();
+            for (let i = 0; !first.length && i < 200; i++) await s.runFrames(1);
+            expect(`joystick ${way}, first after ${route}`, first[0], want);
+            await s.runFrames(5);
+        }
+    }
+    axes[0] = axes[1] = 0x8000;
+    await s.runFrames(5);
     await pausing("with a joystick", async () => {
         axes[0] = 0xffff, axes[1] = 0x8000;                 // left, the whole time: never up, though they share an ADC
         return () => expect("the joystick's ways after a pause", [...new Set(after)].join(), "4");
