@@ -14,8 +14,12 @@ BBC Micro port by Claude Code, with occasional input from Tom Seddon.
 Get the latest version from the releases page:
 https://github.com/tom-seddon/robotz/releases
 
-The zip file contains a standard BBC Micro DFS .ssd disk image, also
-suitable for use with an emulator. Auto-boot it using SHIFT+BREAK.
+Click the "Play it in your browser" link to do exactly that straight
+away, thanks to the excellent jsbeeb emulator.
+
+Downloa the zip file to play on your real BBC Micro or another
+emulator. It contains a standard BBC Micro DFS .ssd disk image,
+bootable using SHIFT+BREAK.
 
 # Instructions
 
