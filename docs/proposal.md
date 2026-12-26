@@ -1,30 +1,25 @@
 # Robotz on the BBC Micro: the proposal
 
-A Model B with 16K of sideways RAM, the whole of the ST's 320 x 200 picture, at the ST's own speed. Numbers marked
+A Model B with 32K of sideways RAM, the whole of the ST's 320 x 200 picture, at the ST's own speed. Numbers marked
 *estimate* are arithmetic; the rest were measured on 2026-12-26, and the command that measures them is given.
 
 ## 1. The machine (decision 6, agreed)
 
-The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with the sprites done and the game's rules still to come:
+The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with everything in:
 
-| Sideways RAM, one bank | Bytes | |
+| Sideways RAM | Bytes | |
 |---|---|---|
-| Player and explosion, generators | 5,992 | 32 poses for the player, not the 14 this said: sideways, each has 4 steps |
-| Their masks | 5,992 | whole bytes, for speed |
-| Tiles | 3,136 | |
-| Tables | 1,200 | |
-| **Free** | **64** | |
+| **Bank 1**: sprites and their masks | 11,984 | 32 poses for the player: sideways, each has 4 steps. The masks are whole bytes, for speed |
+| Tiles, and tables | 4,400 | |
+| Free | 0 | |
+| **Bank 2**: the rules, status bar, titles and high scores | 11,440 | 6.8K of that is the titles' pictures, packed |
+| **Free** | **4,944** | |
 
 | Main RAM, `&0E00`-`&417F` | Bytes | |
 |---|---|---|
-| Code: levels, sprites, interrupts | 3,600 | |
-| A stand-in for the game (`src/demo.6502`) | 1,000 | goes when the rules are ported |
+| Code: levels, sprites, interrupts, the main loop, and the sounds | 5,900 | the sounds are here for the interrupt |
 | 42 level maps, the 7 kinds of robot, the status bar, all packed | 6,300 | |
-| **Free** | **2,200** | |
-
-So 3.2K is left for the rules, sound and the rest, which will want more: *estimate* 6K. The rest can come from a second
-bank, which decision 6 allows, or from this one by packing the masks 2 to a byte, which would slow the sprites. **Not
-needed yet**: the rules (layers 3 and 4) come first, and will show how much.
+| **Free** | **954** | |
 
 ## 2. The display, and speed (decisions 7 and 8, agreed)
 
@@ -77,14 +72,14 @@ converted its own way: cyan for the ST's grey, cyan shading to blue for its gree
 
 ## 4. Sound (decision 10)
 
-The ST has 28.9K of samples at 4.8 kHz. Playing them here would take a second bank and *estimate* a fifth of the
-processor. Instead each of the 10 becomes an effect on the sound chip, matched to a recording of the ST's and judged by
-ear from a test disc.
+The ST has 28.9K of samples at 4.8 kHz. Playing them here would take a bank and *estimate* a fifth of the processor. Instead
+each of the 10 is fitted to the sound chip, a fiftieth of a second at a time, by `tools/sounds.py`: 1,575 bytes. It's a
+first draft, for Tom's ears. This records each of the ST's and then ours: `.venv/bin/python tools/sounds.py sounds.wav`.
 
 ## 5. The rest (decisions 11 and 12)
 
 - **Controls**: the ST's is a joystick, 8 ways and fire. Keys Z, X, : and /, RETURN to fire; an analogue joystick too.
-- **From disc**: the title, credits and high score pictures, when they're shown. Every level is in memory.
+- **Nothing's loaded** once it runs: the levels, title, credits and high score pictures are all in memory.
 - **As the original**: 42 levels, then round again; its rules, timings and scores, and its cheat.
 
 ## 6. The order of work
@@ -96,10 +91,10 @@ One layer at a time, each on the screen and checked before the next.
 | 0 | Tools, the original's data, checks | **done**: `make check` |
 | 1 | Any level on the screen, both palettes, from sideways RAM | **done**: all 42 match the converted pictures byte for byte |
 | 2 | Sprites: one, then the busiest pass there is | **done**: no flicker, no tearing, 50 a second (section 2) |
-| 3 | The player: keys, walking, walls | the same keys give the same path as the ST |
-| 4 | Robots, shots, generators, exits | the same state as the ST's, pass by pass |
-| 5 | Title, status bar, high scores, game over | |
-| 6 | Sound | |
+| 3 | The player: keys, walking, walls | **done**: the same state as the ST's after every pass (`make allrules`) |
+| 4 | Robots, shots, generators, exits | **done**, likewise |
+| 5 | Title, status bar, high scores, game over | **done**: `make check-front` |
+| 6 | Sound | a first draft's in: `make check-sound`. **Done when Tom says it sounds right** |
 | 7 | Real machines, release | |
 
 Layers 3 and 4 are checked against the original itself: the same keys and random numbers given to both, and their
@@ -107,7 +102,6 @@ variables compared every pass.
 
 ## 7. What isn't known
 
-- Whether the rules and sound fit in 12,000 cycles, and in the memory left.
 - Whether the sprites are as steady on a real machine: that's only been checked in jsbeeb.
 - How it looks on a real monitor: blue on black especially, so the viewer is worth trying on one.
 - Whether any of this builds on Linux: nothing has been run there yet (`docs/building.md`).

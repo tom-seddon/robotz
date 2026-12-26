@@ -25,3 +25,5 @@ are for Tom to confirm or change. `docs/proposal.md` has the reasons.
 | 18 | 2026-12-26 | TAKEN | Q or ESCAPE gives up, and as on the ST the score's lost. The ST's other key, SHIFT+Q to leave for the desktop, isn't there: BREAK does that. SPACE starts a game too, as well as RETURN |
 | 19 | 2026-12-26 | TAKEN | The titles are in black, blue, red and white: the ST's purples run from blue to white, its oranges are red. Cyan for white was tried, and looked flat |
 | 20 | 2026-12-26 | TAKEN | The game doesn't stop for the frame or two that the ST needs for some passes, as when the score changes |
+| 21 | 2026-12-26 | TAKEN | Each sound is fitted by a program, not by ear: two tones and noise, or a tone and the chip's low buzz. Sounds 7 and 8 have the buzz (8 is never played) |
+| 22 | 2026-12-26 | TAKEN | A sound plays on while a level loads (a fifth of a second), as the ST's do |
