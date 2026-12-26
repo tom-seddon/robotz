@@ -18,7 +18,8 @@ original's files.
 ## What's next
 
 1. **`make -j2 check` on macOS again**: the checks' time limits changed on Linux, in `tools/*.mjs` and `tools/st.py`.
-2. **GitHub CI**: the end of `docs/building.md` has what's been thought through, and what to cache. Nothing's written yet.
+2. **GitHub CI**: `.github/workflows/build.yml` is written, and builds the discs without running the checks. It hasn't run yet: see
+   that its first push passes, on macOS above all.
 3. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
 4. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
    ST's and then ours.

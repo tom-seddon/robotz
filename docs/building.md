@@ -81,7 +81,7 @@ make nothing but ask Ninja, and a fresh clone.
   its inputs were changed at random by up to a millionth, far more than one processor's rounding differs from another's, and
   the same 305 frames came out. If that's all that's different, the disc still works, and `make check-sound` should pass.
 - **The hashes are for the commit that last changed those files.** Anything that changes the game changes them: `make expected`
-  notes them again. Both can go once CI compares Linux's with macOS's.
+  notes them again. Both can go once CI has compared Linux's with macOS's.
 - **Hatari**: built without a desktop (`SDL_VIDEODRIVER=dummy`), and driven by its debugger's scripts from `tools/st.py`. CMake
   uses other libraries it finds, such as readline, PNG, PortMidi and udev; none is needed.
 - **Slow or few cores**: `make -j3 check` can have 26 jsbeeb runs going at once. Each has 10 minutes (`Limit` in
@@ -90,22 +90,14 @@ make nothing but ask Ninja, and a fresh clone.
 - Keep to POSIX sh in scripts, no BSD- or GNU-only flags, and both systems: run the checks on macOS again after a change, or say
   that it's needed.
 
-### CI, after that
+### CI
 
-Decision 5 wants it, and nothing's written. What seems right: one workflow, on `ubuntu-24.04` and `macos-latest`, with
-`actions/checkout` and `submodules: recursive`; `actions/setup-python` (3.12 or later) and `actions/setup-node` (24); the packages
-above, or Homebrew's `ninja` and `sdl2`; `make -j3 check`; the disc kept as an artifact; and the two systems' discs compared.
-The repository's public, so its minutes are free, and its logs and artifacts can be seen by anybody.
+`.github/workflows/build.yml` builds the discs on Ubuntu 24.04 and macOS at each push, keeps them as artifacts, and sees that
+the two systems' are the same. **It doesn't run the checks** (decision 24): run `make -j2 check` before pushing. So it needs no
+Hatari or Node, and fetches only the two submodules that the discs do. A push that only changes `docs/` or a `.md` starts nothing,
+and a new push stops the last one's.
 
-**Keep it light: cache two things.** On 4 CPUs of a Threadripper 2990WX, from nothing, it took 9 minutes: the discs 20 seconds,
-the tools 132 (nearly all Hatari), and `make -j3 check` 397. With the checks' data already made, that last was 160.
+**It hasn't run on GitHub yet.** Its Linux steps have been run by hand from a fresh clone, on 4 CPUs without Node: 35 seconds.
+The repository's public, so its logs and artifacts can be seen by anybody.
 
-- `build/hatari`, by its submodule's commit.
-- What the checks play, which is most of the work: `build/game/` `rules.json`, `front.json`, `st.json`, `scenes.json`,
-  `pictures.json` and `screens.bin`. The key has to have all they're made from: `tools/*.py`, `orig/`, `requirements.txt`,
-  `submodules/beeb-port-kit` and `submodules/hatari`. A checkout's files are newer than a cache's, so make would make them again:
-  run `make`, put them back, then `touch` the first three, and then `scenes.json`. Tried here by hand, and `check` then makes none
-  of them.
-
-And run it on pushes to `port` and `main` and on pull requests, with `concurrency` and `cancel-in-progress`, so that a new push
-stops the last one's.
+From nothing, the checks took 9 minutes on those 4 CPUs, most of it building Hatari and making the games they play.
