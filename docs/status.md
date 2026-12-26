@@ -1,7 +1,7 @@
 # Where it stands: start here
 
 2026-12-26, branch `port`. **The game's complete**: every level, the ST's rules, titles, high scores, sound, keys and an
-analogue joystick, at 50 passes a second. `make check` passes all of its 37 checks, on macOS.
+analogue joystick, at 50 passes a second. `make check` passes all of its 37 checks, on macOS and Linux.
 
 | Where | State |
 |---|---|
@@ -10,16 +10,15 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 37 chec
 | jsbeeb: B with either DFS, Master | every check |
 | b2, b-em | not tried |
 | Building and checking on macOS (ARM) | works, from a fresh copy too |
-| Building and checking on Linux | **not tried** |
+| Building and checking on Linux (x86-64) | works, from a fresh copy too, with the same discs as macOS |
 
 It's at https://github.com/tom-seddon/robotz, which is public. The work's on `port`, which isn't merged: `main` has only the
 original's files.
 
 ## What's next
 
-1. **Linux, on Tom's desktop**: the "Linux" part of `docs/building.md` has the steps, what should come out, and where to look
-   if it doesn't.
-2. **GitHub CI**, once that works: the end of the same part has what's been thought through. Nothing's written yet.
+1. **`make -j2 check` on macOS again**: the checks' time limits changed on Linux, in `tools/*.mjs` and `tools/st.py`.
+2. **GitHub CI**: the end of `docs/building.md` has what's been thought through, and what to cache. Nothing's written yet.
 3. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
 4. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
    ST's and then ours.

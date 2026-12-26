@@ -1,12 +1,23 @@
 // Headless jsbeeb for the checks: the version package-lock.json pins, from node_modules (make npm).
 
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { MachineSession } from "jsbeeb/machine-session";
 
 const require = createRequire(import.meta.url);
 export const Version = JSON.parse(readFileSync(new URL("../node_modules/jsbeeb/package.json", import.meta.url))).version;
 export const sharp = require("sharp");
+
+// Run a part of a check in a process of its own: `script` (its import.meta.url) with `args`. Gives what it printed, and why it
+// failed if it did. Limit is only to end one that's stuck: on CI's few cores, a part that takes 20 seconds can take minutes.
+const Limit = 10 * 60;               // seconds
+export function runPart(script, ...args) {
+    return new Promise((done) =>
+        execFile(process.execPath, [fileURLToPath(script), ...args], { maxBuffer: 1 << 26, timeout: Limit * 1000 }, (error, stdout, stderr) =>
+            done({ stdout, failed: error && (error.killed ? `stopped: ${error.code ?? `not done in ${Limit} seconds`}` : (stderr || stdout || String(error)).slice(-600)) })));
+}
 
 // A machine with `disc` booted by SHIFT+BREAK. Model names are jsbeeb's: "B-DFS1.2", "B1770", "Master".
 export async function boot(model, disc) {

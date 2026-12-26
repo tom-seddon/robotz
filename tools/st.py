@@ -21,7 +21,7 @@ def save(name, address, length):
     return f'savebin @{name}.bin ${address:x} ${length:x}'
 
 
-def play(events, frames, seconds=60):
+def play(events, frames, seconds=600):   # (seconds is only to end one that's stuck)
     (Root / 'build/st').mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=Root / 'build/st', prefix='play.') as where:
         # One breakpoint at a time, each script setting the next: Hatari tests every one at every instruction

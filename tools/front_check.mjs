@@ -7,11 +7,9 @@
 // shouldn't count, compared every frame with what should be there, and then the ST's name, so that the tables stay the same.
 // Then the pages, the cursor, the joystick, giving up, and the cheat, on a B and a Master.
 
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { BBC } from "jsbeeb/src/keymap.js";
-import { boot, symbols } from "./jsbeeb.mjs";
+import { boot, runPart, symbols } from "./jsbeeb.mjs";
 
 const Disc = process.env.DISC || "build/robotz.ssd", Symbols = process.env.SYMBOLS || "build/robotz.json";
 const { runs, pages } = JSON.parse(readFileSync("build/game/front.json"));
@@ -189,11 +187,11 @@ if (process.argv[2]) {
     process.exit(0);
 }
 const jobs = [...runs.keys(), "B-DFS1.2", "Master"];
-const results = await Promise.all(jobs.map((what) => new Promise((done) =>
-    execFile(process.execPath, [fileURLToPath(import.meta.url), what], { maxBuffer: 1 << 26, timeout: 100000 }, (error, stdout, stderr) => {
-        const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
-        done(line ? JSON.parse(line.slice(7)) : { frames: 0, ends: 0, wrong: [{ what, failed: (stderr || String(error)).slice(-500) }] });
-    }))));
+const results = await Promise.all(jobs.map(async (what) => {
+    const { stdout, failed } = await runPart(import.meta.url, what);
+    const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
+    return line ? JSON.parse(line.slice(7)) : { frames: 0, ends: 0, wrong: [{ what, failed }] };
+}));
 const sum = (what) => results.reduce((n, r) => n + (r[what] ?? 0), 0), wrong = results.flatMap((r, i) => r.wrong.map((w) => ({ job: jobs[i], ...w })));
 const names = sum("names"), typed = sum("typed");
 const total = runs.reduce((n, r) => n + r.ends.length, 0), good = !wrong.length && sum("ends") === total;

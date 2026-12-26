@@ -5,10 +5,8 @@
 //
 // rules_check.mjs MODEL PART is one of the processes that do it.
 
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { boot, skipTitles, symbols } from "./jsbeeb.mjs";
+import { boot, runPart, skipTitles, symbols } from "./jsbeeb.mjs";
 
 const Models = ["B-DFS1.2"], Parts = 12, Objects = 12, Shots = 8, Levels = 42, Disc = process.env.DISC || "build/robotz.ssd";
 const { names, games: every } = JSON.parse(readFileSync("build/game/rules.json"));
@@ -110,12 +108,12 @@ async function part(model, share) {
 
 async function main() {
     const jobs = Models.flatMap((model) => [...Array(Parts).keys()].map((share) => [model, share]));
-    const results = await Promise.all(jobs.map(([model, share]) => new Promise((done) =>
-        execFile(process.execPath, [fileURLToPath(import.meta.url), model, share], { maxBuffer: 1 << 26, timeout: 100000 }, (error, stdout, stderr) => {
-            const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
-            if (!line) console.log(`WRONG ${model} part ${share}: ${(stderr || stdout || String(error)).slice(-600)}`);
-            done(line && JSON.parse(line.slice(7)));
-        }))));
+    const results = await Promise.all(jobs.map(async ([model, share]) => {
+        const { stdout, failed } = await runPart(import.meta.url, model, share);
+        const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
+        if (!line) console.log(`WRONG ${model} part ${share}: ${failed}`);
+        return line && JSON.parse(line.slice(7));
+    }));
     const sum = (what) => results.reduce((n, r) => n + (r?.[what] ?? 0), 0), wrong = results.flatMap((r) => r?.wrong ?? []);
     const good = results.every(Boolean) && !wrong.length && sum("games") === games.length * Models.length;
     console.log(`${good ? "ok   " : "WRONG"} the rules: ${sum("games") - wrong.length} of ${games.length} of the ST's games the same throughout, ${sum("passes")} passes, and the open exit's picture right ${sum("exits")} times; ${sum("late")} passes late; the most a pass's rules took, ${Math.max(...results.map((r) => r?.most ?? 0))} cycles`);

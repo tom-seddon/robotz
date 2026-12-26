@@ -7,10 +7,8 @@
 //
 // sprite_check.mjs MODEL PART is one of the processes that do it.
 
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { boot, skipTitles, symbols, Version } from "./jsbeeb.mjs";
+import { boot, runPart, skipTitles, symbols, Version } from "./jsbeeb.mjs";
 
 const Dir = process.env.SCENES || "build/game", Disc = process.env.DISC || "build/robotz.ssd";
 const ScreenBase = 0x4180, FieldBytes = 24 * 640, Levels = 42, Frame = 312 * 128;
@@ -173,12 +171,12 @@ async function part(model, share) {
 async function main() {
     console.log(`jsbeeb ${Version}`);
     const jobs = Models.flatMap((model) => [...Array(Parts).keys()].map((share) => [model, share]));
-    const run = ([model, share]) => new Promise((done) =>
-        execFile(process.execPath, [fileURLToPath(import.meta.url), model, share], { maxBuffer: 1 << 26 }, (error, stdout, stderr) => {
-            const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
-            if (!line) console.log(`WRONG ${model} part ${share}: ${(stderr || stdout).slice(-600)}`);
-            done(line && JSON.parse(line.slice(7)));
-        }));
+    const run = async ([model, share]) => {
+        const { stdout, failed } = await runPart(import.meta.url, model, share);
+        const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
+        if (!line) console.log(`WRONG ${model} part ${share}: ${failed}`);
+        return line && JSON.parse(line.slice(7));
+    };
     const results = await Promise.all(jobs.map(run));
     let good = results.every(Boolean);
     for (const model of Models) {

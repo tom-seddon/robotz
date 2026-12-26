@@ -4,7 +4,7 @@
 git submodule update --init --recursive
 make                      # build/robotz.ssd, the game, and build/viewer.ssd, the palette viewer
 make tools                # Baron, Hatari, the Python packages and jsbeeb: make asks for each as it's needed anyway
-make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 10 seconds
+make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 10 seconds, but minutes the first time
 make expected             # note what the discs came out as, for another machine to compare
 make allrules             # 126 of the ST's games compared with ours, where check has 42, and 4 with Hatari: 35 seconds
 make busiest              # 120 more scenes with all there can be at once, for work on the sprites: about 15 seconds
@@ -52,10 +52,9 @@ Hatari is built without its macOS app, which needs a desktop session and so can'
 
 ## Linux
 
-**It hasn't been run on Linux yet.** What's been checked, on an ARM Mac: every pinned Python package has x86-64 and ARM Linux
-wheels for 3.12 and 3.14; the npm lockfile has the Linux packages; `tools/hatari.sh` runs under dash; every file that's included
-is named in the case it has on disc; the submodules' commits are all public; and a fresh clone passes every step
-below, with the same hashes. Baron's own CI builds it on Ubuntu, with clang; ours uses whatever `cc` is.
+**It works on Linux**: on 2026-12-26, on Ubuntu 24.04 (x86-64, gcc 13.3, Python 3.12.3, Node 24.23), from a fresh clone of
+`port` too. Every hash is the same as an ARM Mac's, and `check`, `allrules` and `busiest` all pass. Nothing in it needed
+changing but the checks' time limits. Not tried: GitHub's own runners, Debian, ARM Linux, or clang.
 
 ### The first run
 
@@ -85,8 +84,9 @@ make nothing but ask Ninja, and a fresh clone.
   notes them again. Both can go once CI compares Linux's with macOS's.
 - **Hatari**: built without a desktop (`SDL_VIDEODRIVER=dummy`), and driven by its debugger's scripts from `tools/st.py`. CMake
   uses other libraries it finds, such as readline, PNG, PortMidi and udev; none is needed.
-- **Slow or few cores**: most of the jsbeeb runs have 100 seconds, and `make -j3 check` can have 26 going at once. `make
-  check` without `-j` runs one kind at a time, 12 at most.
+- **Slow or few cores**: `make -j3 check` can have 26 jsbeeb runs going at once. Each has 10 minutes (`Limit` in
+  `tools/jsbeeb.mjs`), only to end one that's stuck, and says so if it's stopped. It was 100 seconds, which failed on 4 CPUs.
+  Hatari's is in `tools/st.py`.
 - Keep to POSIX sh in scripts, no BSD- or GNU-only flags, and both systems: run the checks on macOS again after a change, or say
   that it's needed.
 
@@ -95,5 +95,17 @@ make nothing but ask Ninja, and a fresh clone.
 Decision 5 wants it, and nothing's written. What seems right: one workflow, on `ubuntu-24.04` and `macos-latest`, with
 `actions/checkout` and `submodules: recursive`; `actions/setup-python` (3.12 or later) and `actions/setup-node` (24); the packages
 above, or Homebrew's `ninja` and `sdl2`; `make -j3 check`; the disc kept as an artifact; and the two systems' discs compared.
-`build/hatari` is worth caching by its submodule's commit. The repository's public, so its
-minutes are free, and its logs and artifacts can be seen by anybody.
+The repository's public, so its minutes are free, and its logs and artifacts can be seen by anybody.
+
+**Keep it light: cache two things.** On 4 CPUs of a Threadripper 2990WX, from nothing, it took 9 minutes: the discs 20 seconds,
+the tools 132 (nearly all Hatari), and `make -j3 check` 397. With the checks' data already made, that last was 160.
+
+- `build/hatari`, by its submodule's commit.
+- What the checks play, which is most of the work: `build/game/` `rules.json`, `front.json`, `st.json`, `scenes.json`,
+  `pictures.json` and `screens.bin`. The key has to have all they're made from: `tools/*.py`, `orig/`, `requirements.txt`,
+  `submodules/beeb-port-kit` and `submodules/hatari`. A checkout's files are newer than a cache's, so make would make them again:
+  run `make`, put them back, then `touch` the first three, and then `scenes.json`. Tried here by hand, and `check` then makes none
+  of them.
+
+And run it on pushes to `port` and `main` and on pull requests, with `concurrency` and `cancel-in-progress`, so that a new push
+stops the last one's.

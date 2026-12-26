@@ -5,10 +5,8 @@
 // Every sound's started in turn, on the high scores' page, where there's nothing else to hear; the bonus's goes round twice.
 // Then the longest over the loading of a level, where the interrupt plays it: no frame of it may be missing or late.
 
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { boot, symbols } from "./jsbeeb.mjs";
+import { boot, runPart, symbols } from "./jsbeeb.mjs";
 
 const Disc = process.env.DISC || "build/robotz.ssd", Bonus = 1, Longest = 3;
 
@@ -88,11 +86,11 @@ if (process.argv[2]) {
     process.exit(0);
 }
 const Models = ["B-DFS1.2", "Master"];
-const results = await Promise.all(Models.map((model) => new Promise((done) =>
-    execFile(process.execPath, [fileURLToPath(import.meta.url), model], { maxBuffer: 1 << 26, timeout: 100000 }, (error, stdout, stderr) => {
-        const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
-        done(line ? JSON.parse(line.slice(7)) : { frames: 0, wrong: [{ model, failed: (stderr || String(error)).slice(-500) }] });
-    }))));
+const results = await Promise.all(Models.map(async (model) => {
+    const { stdout, failed } = await runPart(import.meta.url, model);
+    const line = stdout.split("\n").find((l) => l.startsWith("RESULT "));
+    return line ? JSON.parse(line.slice(7)) : { frames: 0, wrong: [{ model, failed }] };
+}));
 const wrong = results.flatMap((r) => r.wrong);
 console.log(`${wrong.length ? "WRONG" : "ok   "} the sounds: what reaches the chip is what was fitted, in ${results.reduce((n, r) => n + r.frames, 0) - wrong.length} frames, on a B and a Master; and a level's loading doesn't stop it`);
 for (const w of wrong.slice(0, 10)) console.log("     ", JSON.stringify(w));

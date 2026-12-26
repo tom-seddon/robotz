@@ -1,10 +1,8 @@
 // Check the palette viewer's disc in jsbeeb, on a Model B and a Master: each screen's bytes in memory, then the
 // picture on the display, every pixel's colour, so the CRTC's set-up and both palettes are right too.
 
-import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { boot, picture, sharp, until, Version } from "./jsbeeb.mjs";
+import { boot, picture, runPart, sharp, until, Version } from "./jsbeeb.mjs";
 
 const Shown = 0x73, ScreenBase = 0x4180, Width = 320, FieldLines = 192, Lines = 200;
 const screens = JSON.parse(readFileSync("build/viewer/screens.json"));
@@ -75,12 +73,12 @@ const [model] = process.argv.slice(2);
 if (model) process.exitCode = (await check(model)) ? 1 : 0;
 else {
     console.log(`jsbeeb ${Version}`);
-    const run = (name) => new Promise((done) =>
-        execFile(process.execPath, [fileURLToPath(import.meta.url), name], (error, stdout, stderr) => {
-            const said = stdout.split("\n").filter((line) => /^(ok|WRONG)/.test(line)).join("\n");
-            console.log(said || `WRONG ${name}: ${stderr || stdout}`);
-            done(!error);
-        }));
+    const run = async (name) => {
+        const { stdout, failed } = await runPart(import.meta.url, name);
+        const said = stdout.split("\n").filter((line) => /^(ok|WRONG)/.test(line)).join("\n");
+        console.log(said || `WRONG ${name}: ${failed}`);
+        return !failed;
+    };
     const good = await Promise.all(["B-DFS1.2", "B1770", "Master"].map(run));
     process.exitCode = good.every(Boolean) ? 0 : 1;
 }
