@@ -3,7 +3,8 @@
 # (docs/building.md), and needs Hatari and jsbeeb, which this doesn't.
 #
 # `make release` puts the disc in a zip named by its commit, robotz-YYYYMMDD-HHMM-xxxxx.zip, the time in UTC. The release has
-# the same name, and the run keeps the zip as an artifact too. Running it again for a commit replaces its release's zip.
+# the same name, and only the files' SHA-256s under it. The run keeps the zip as an artifact too. Running it again for a
+# commit replaces its release's zip.
 name: Build
 
 on:
@@ -52,10 +53,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           {
-            echo "Built from $(git log -1 --format='%h, %s')."
-            echo
-            echo "For a BBC Master, or a Model B with 32K of sideways RAM. SHIFT+BREAK starts it."
-            echo
             echo 'SHA-256:'
             echo
             echo '```'
