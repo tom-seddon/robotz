@@ -68,7 +68,7 @@ git submodule update --init --recursive
 make -j4                                      # the discs: no Hatari or Node needed
 shasum -a 256 -c docs/expected.sha256         # what an ARM Mac made
 make tools
-make -j3 check                                # 37 lines that start "ok", none "WRONG", and it ends without an error
+make -j3 check                                # 38 lines that start "ok", none "WRONG", and it ends without an error
 shasum -a 256 -c docs/expected-checks.sha256  # what the checks were made from
 make allrules busiest
 ```

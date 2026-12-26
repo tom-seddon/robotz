@@ -1,18 +1,25 @@
-\\ boot.6502 - !BOOT: find two banks of sideways RAM, fill them, and run the game. The OS is alive throughout.
+\\ boot.6502 - !BOOT: find two banks of sideways RAM, show the first title page, and load the game behind it. The OS is
+\\ alive throughout.
+\\
+\\ The page is up as soon as this has loaded, and it's what the game starts with. So everything comes in below the screen:
+\\ ART, CODE and LOW are packed, and go through a buffer (LoadAddr to LoaderOrg) into the banks; MAIN goes where it runs.
 
-BankImage = &3000                       ; where each bank's file loads
+INCLUDE "constants.6502"
 
-SECTION Boot, org = &1900, load = &FFFF1900, exec = &FFFF1900, filename = "!BOOT", guard = BankImage
+ZA_POOL &70..&7F
+Time = &80                              ; five bytes; entry.6502 has it too
+
+SECTION Boot, org = BootOrg, load = &FFFF0000+BootOrg, exec = &FFFF0000+boot, filename = "!BOOT", guard = ScreenBase
 
 banks = &100                            ; the art's bank and the code's, for the game's loader
-from = &72
-to = &74
-was = &76                               ; two bytes of the bank's own
-found = &78                             ; how many there are so far
 
 .boot
 {
-    LDA #22:JSR &FFEE:LDA #7:JSR &FFEE  ; MODE 7: both files load where other modes' screens are
+    ZA_ENTRY
+    ZA_AUTO2 was                        ; two bytes of the bank's own
+    ZA_AUTO1 found                      ; how many there are so far
+
+    LDA #22:JSR &FFEE:LDA #7:JSR &FFEE  ; MODE 7: whatever the machine starts in, shadow RAM's not on show
     LDA #16:LDX #0:JSR &FFF4            ; ADC off
 
     \\ sideways RAM: two bytes inverted, so what an empty socket leaves on the bus can't pass for both
@@ -31,6 +38,7 @@ found = &78                             ; how many there are so far
     BRK
     EQUB 0
     EQUS "Robotz needs 32K of sideways RAM", 0
+    ZA_UNREACHABLE
 
 .ram
     LDA was:STA &8008:LDA was+1:STA &8009
@@ -38,32 +46,97 @@ found = &78                             ; how many there are so far
     INC found:LDA found:CMP #2:BNE next
     PLA:STA &F4:STA &FE30
 
-    LDX #LO(LoadArt):LDY #HI(LoadArt):JSR &FFF7
-    LDX banks:JSR fill
-    LDX #LO(LoadCode):LDY #HI(LoadCode):JSR &FFF7
-    LDX banks+1:JSR fill
-    LDX #LO(RunGame):LDY #HI(RunGame):JMP &FFF7
+    \\ the page, on the game's own screen, as the game has it (entry.6502 leaves it all alone)
 
-.fill                                   ; bank X, with what's been loaded
-    LDA #LO(BankImage):STA from:STA to
-    LDA #HI(BankImage):STA from+1
-    LDA #&80:STA to+1
+    LDA &202:STA old_brkv:LDA &203:STA old_brkv+1
+    SEI
+    LDA #LO(broken):STA &202:LDA #HI(broken):STA &203
+    CLI
+    LDX #13
+.crtcloop
+    STX &FE00:LDA Crtc,X:STA &FE01      ; the display's off
+    DEX:BPL crtcloop
+    LDA #154:LDX #&D8:JSR &FFF4         ; MODE 1, and the OS's copy, which it makes colours flash with
+    LDX #15
+.paletteloop
+    LDA Palette,X:STA &FE21
+    DEX:BPL paletteloop
+    LDA #LO(Picture):STA src:LDA #HI(Picture):STA src+1
+    LDA #LO(ScreenBase):STA dst:LDA #HI(ScreenBase):STA dst+1
+    JSR unpack
+    LDA #8:STA &FE00:LDA #&C0:STA &FE01 ; and on, without the cursor
+.shown
+    LDA #0:LDX #4
+.timeloop
+    STA Time,X
+    DEX:BPL timeloop
+    LDA #2:LDX #Time:LDY #0:JSR &FFF1   ; TIME = 0
+    JMP load_game
+
+.Crtc
+    EQUB CrtcValues
+.Palette
+    EQUB TitlePalette
+}
+.Picture
+    INCBIN "../build/game/title.bin"
+
+    SKIPTO LoaderOrg                    ; what's before here gets loaded over
+
+INCLUDE "dzx02.6502"
+
+.load_game
+{
+    ZA_AUTO1 file                       ; local
+    LDA #0:STA file
+.fileloop
+    LDY file
+    LDX Name,Y:LDY #HI(Names):JSR &FFF7
+    LDY file:CPY #Packed:BEQ run
+    LDA #LO(LoadAddr):STA src:LDA #HI(LoadAddr):STA src+1
+    LDA #0:STA dst:LDA To,Y:STA dst+1
+    LDX Bank,Y
     LDA &F4:PHA
-    STX &F4:STX &FE30
-    LDY #0
-.copyloop
-    LDA (from),Y:STA (to),Y
-    INY:BNE copyloop
-    INC from+1:INC to+1
-    BIT to+1:BVC copyloop               ; until &C000
+    LDA banks,X:STA &F4:STA &FE30
+    JSR unpack
     PLA:STA &F4:STA &FE30
-    RTS
+    INC file:BNE fileloop               ; (always)
+    ZA_UNREACHABLE
+.run
+    LDA banks+1:STA &F4:STA &FE30
+    JMP LowOrg                          ; entry.6502
+    ZA_UNREACHABLE
 
+.Bank                                   ; by packed file
+    EQUB 0, 1, 1
+.To
+    EQUB &80, &80, HI(LowOrg)
+    ASSERT LO(LowOrg) == 0
+.Name
+    EQUB LO({LoadArt, LoadCode, LoadLow, LoadMain})
+Packed = 3
+.Names
 .LoadArt
     EQUS "LOAD ART", 13
 .LoadCode
     EQUS "LOAD CODE", 13
-.RunGame
-    EQUS "RUN ROBOTZ", 13
+.LoadLow
+    EQUS "LOAD LOW", 13
+.LoadMain
+    EQUS "LOAD MAIN", 13
+    ASSERT HI(* - 1) == HI(Names), "their names are in one page"
 }
+
+\\ An error, from the disc or ESCAPE: back to MODE 7, where it can be read, and then as it would have been.
+
+.broken
+{
+    ZA_ENTRY
+    LDA #22:JSR &FFEE:LDA #7:JSR &FFEE
+    JMP (old_brkv):ZA_CANJUMP &FFFF     ; (it's somebody else's)
+    ASSERT LO(old_brkv) != &FF
+}
+.old_brkv
+    SKIP 2
+.bootend
 ENDSECTION

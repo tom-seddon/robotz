@@ -1,11 +1,11 @@
 # Where it stands: start here
 
 2026-12-26. **The game's complete**: every level, the ST's rules, titles, high scores, sound, keys and an
-analogue joystick, at 50 passes a second. `make check` passes all of its 37 checks, on macOS and Linux.
+analogue joystick, at 50 passes a second. `make check` passes all of its 38 checks on macOS; on Linux, all there were at `9d6ae6d`.
 
 | Where | State |
 |---|---|
-| A real Master 128 | Tom has played it: plays well, sounds good, and the titles and high scores look good |
+| A real Master 128 | Tom has played it: plays well, sounds good, and the titles and high scores look good. Not yet tried there: pausing (P), and the title page while it loads |
 | A real Model B, the target | **not tried**. It needs 32K of sideways RAM |
 | jsbeeb: B with either DFS, Master | every check |
 | b2, b-em | not tried |
@@ -21,7 +21,7 @@ releases, and is only ever fast-forwarded to `main`.
 1. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
 2. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
    ST's and then ours.
-3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18, 23 and 27). Tom's been told of
+3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18, 23, 27 and 28). Tom's been told of
    them all and hasn't objected.
 4. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
 5. A real release, when Tom asks: the CI part of `docs/building.md` says how.
@@ -40,7 +40,7 @@ releases, and is only ever fast-forwarded to `main`.
 The first line of every file in `src/` and `tools/` says what it's for. `src/robotz.6502` has them in order, and
 `src/memory.6502` has the memory map; `docs/proposal.md` says how it works and how much memory's free.
 
-- `node tools/shots.mjs` takes pictures of the title, credits, high scores and first level, from the disc.
+- `node tools/shots.mjs` takes pictures of the loading, title, credits, high scores and first level, from the disc.
 - `.venv/bin/python tools/titles.py build/titles.png` draws the titles beside the ST's, without building anything.
 
 ## Things that have caught us out
@@ -57,4 +57,6 @@ The first line of every file in `src/` and `tools/` says what it's for. `src/rob
 - The joystick's ADC takes 4 ms a reading, so each axis is asked for well before it's read: across after down's read, and
   down in `wait_frame`. Waiting twice without a `read_joystick` between swaps them. It's at `&FEC0` on a B and
   `&FE18` on a Master: `src/entry.6502` changes the code to suit, after the code's been copied into place.
+- Before the game's loaded, other ROMs run at its banks' addresses, so a check that waits for one sees them too: use
+  `onceLoaded` in `tools/jsbeeb.mjs`.
 - The original only on TOS 1.04: EmuTOS slows it, and gave a wrong figure once.

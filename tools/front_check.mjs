@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { BBC } from "jsbeeb/src/keymap.js";
-import { boot, runPart, symbols } from "./jsbeeb.mjs";
+import { boot, onceLoaded, runPart, symbols } from "./jsbeeb.mjs";
 
 const Disc = process.env.DISC || "build/robotz.ssd", Symbols = process.env.SYMBOLS || "build/robotz.json";
 const { runs, pages } = JSON.parse(readFileSync("build/game/front.json"));
@@ -61,9 +61,10 @@ async function chain(run, which) {
     let seed = which + 1, letters = which * 5, n = -1, end = -1, want, typing;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const next = () => Typed[letters++ % Typed.length];         // each in turn, so that all are tried
-    cpu.debugInstruction.add((pc) => {
+    onceLoaded(s, at, (pc) => {
         if (pc === at.titles && ++end < run.ends.length) {
             n = -1;
+            if (!end) s.writeMemory(at.front, [0]);     // (not straight on from the loader's page: there's a score)
             hold(Keys.escape, false);
             s.writeMemory(at.score, [run.ends[end].score & 255, run.ends[end].score >> 8]);
         } else if (pc === at.enter_name && run.ends[end]) {
@@ -113,9 +114,7 @@ async function rest(model) {
     for (const axis of [0, 1]) cpu.adconverter.setChannelSource(axis, { getValue: () => axes[axis], dispose() {} });
     let waits = 0, ways;                        // (`ways` once they're read: they're half-read at times)
     cpu.debugInstruction.add((pc) => { waits += pc === at.next_frame && peek("front") === 1; if (pc === at["main.stickread"]) ways = peek("stick") & 15; });
-    while (waits < 20) await s.runFrames(1);
-    page("title");
-    while (waits < 100) await s.runFrames(1);
+    while (waits < 20) await s.runFrames(1);        // (tools/boot_check.mjs has the first page, as it loads)
     page("credits");
     // the cursor: 16 frames in 32, where the next letter goes, and not once the name's done
     let entry = 0, asked = 0, tables = 0;
@@ -242,10 +241,13 @@ async function rest(model) {
     expect("RETURN ends it", entry, 3);
     await cursor("once it's done", -1);
     // round the pages and back to the table, twice: it's only asked for once
+    let titled = 0;
+    cpu.debugInstruction.add((pc) => { if (pc === at["titles.second"]) page("title"), titled++; });
     const named = [...Array(24).keys()].map((i) => peek("Names", i)).join(), before = tables;
     for (let i = 0; tables < before + 2 && i < 2200; i++) await s.runFrames(1);
     await s.runFrames(20);
     expect("names asked for, with the table shown twice more", `${asked}, ${tables - before}`, "1, 2");
+    expect("the first page, each time", titled, 2);
     await cursor("when the table's come round again", -1);
     await tap("DELETE"), await tap("X");
     expect("names once the table's come round again", [...Array(24).keys()].map((i) => peek("Names", i)).join(), named);

@@ -24,7 +24,7 @@ VENV = .venv/installed
 NPM = node_modules/installed
 IMAGE = build/st/image.bin
 
-.PHONY: all release tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front check-sound allrules busiest expected clean distclean always
+.PHONY: all release tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front check-sound check-boot allrules busiest expected clean distclean always
 .DELETE_ON_ERROR:
 
 all: build/robotz.ssd viewer
@@ -120,7 +120,7 @@ speed: $(IMAGE) $(HATARI) | $(VENV)
 check: check-st check-beeb
 check-st: $(IMAGE) $(HATARI) | $(VENV)
 	$(PY) tools/st_check.py
-check-beeb: check-viewer check-sprites check-rules check-front check-sound
+check-beeb: check-viewer check-sprites check-rules check-front check-sound check-boot
 check-viewer: build/viewer.ssd | $(NPM)
 	node tools/viewer_check.mjs
 check-sprites: build/robotz.ssd $(GAME)/scenes.json | $(NPM)
@@ -129,6 +129,8 @@ check-rules: build/robotz.ssd $(GAME)/rules.json | $(NPM)
 	node tools/rules_check.mjs
 check-front: build/robotz.ssd $(GAME)/front.json | $(NPM)
 	node tools/front_check.mjs
+check-boot: build/robotz.ssd $(GAME)/front.json | $(NPM)
+	node tools/boot_check.mjs
 check-sound: build/robotz.ssd | $(NPM)
 	node tools/sound_check.mjs
 allrules: build/robotz.ssd $(GAME)/rules.json $(HATARI) | $(NPM)

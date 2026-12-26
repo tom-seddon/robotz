@@ -1,10 +1,20 @@
-\\ entry.6502 - the loader: shuts the OS down, puts the code where it runs, starts the interrupts. Runs once.
+\\ entry.6502 - the loader's end, from the code's bank: shuts the OS down, puts the lowest code where it runs, starts the
+\\ interrupts. Runs once. boot.6502 has set the screen up, with the first title page on it, and that's left alone.
+
+Time = &80                              ; as boot.6502's
+FirstPage = 51                          ; frames
 
 .entry
 {
     ZA_ENTRY
     ZA_AUTO2 from, to
 
+.timeloop
+    LDA #1:LDX #Time:LDY #0:JSR &FFF1   ; the first page is up for as long as ever, however fast the disc
+    LDA Time+1:ORA Time+2:BNE @+
+    LDA Time:CMP #FirstPage*2:BCC timeloop
+.@
+.timed
     LDA #143:LDX #12:LDY #255:JSR &FFF4 ; claim NMIs from the filing system
     LDA #140:LDX #0:JSR &FFF4           ; *TAPE: the DFS is done with
     LDA #129:LDX #0:LDY #255:JSR &FFF4  ; which machine?
@@ -13,24 +23,20 @@
     SEI
     CLD
     LDX #&FF:TXS
-    LDX #13
-.crtcloop
-    STX &FE00:LDA Crtc,X:STA &FE01
-    DEX:BPL crtcloop
-    LDA #&D8:STA &FE20                  ; MODE 1
-    LDA #7
-.blackloop
-    STA &FE21:CLC:ADC #&10:BCC blackloop
 
-    LDA #LO(mainimage):STA from:LDA #HI(mainimage):STA from+1
+    LDA #LO(lowimage):STA from:LDA #HI(lowimage):STA from+1
     LDA #LO(MainCodeOrg):STA to:LDA #HI(MainCodeOrg):STA to+1
-    LDX #HI(MainBytes+255)
+    LDX #HI(LowBytes)
     LDY #0
 .copyloop
     LDA (from),Y:STA (to),Y
     INY:BNE copyloop
     INC from+1:INC to+1
     DEX:BNE copyloop
+.lastloop                               ; and no more than there is: MAIN's next
+    LDA (from),Y:STA (to),Y
+    INY:CPY #LO(LowBytes):BNE lastloop
+    ASSERT LO(LowBytes) != 0
 
     LDA #0:TAX                          ; the game's variables
 .clearloop
@@ -40,6 +46,7 @@
     STA 0,X
     INX:BNE clearloop
     ZA_WIPE
+    LDA #1:STA front                    ; for the interrupts' palette, and so that titles knows
     LDA &100:STA artbank                ; from !BOOT
     LDA &101:STA codebank
     LDA &102:CMP #&FD:BNE @+
@@ -64,8 +71,4 @@
     LDA #&C0:STA &FE6E                  ; T1
     CLI
     JMP main
-
-.Crtc
-    EQUB 127, 80, 98, &28, 38, 0, ScreenRows, VsyncRow, &F0, 7, 32, 0
-    EQUB HI(ScreenBase DIV 8), LO(ScreenBase DIV 8)
 }

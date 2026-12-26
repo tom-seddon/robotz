@@ -44,9 +44,17 @@ export async function picture(session) {
     return { width: info.width, height: info.height, data };
 }
 
+// Call `then` at every instruction once the game's loaded: other ROMs run at the same addresses before.
+export function onceLoaded(session, at, then) {
+    let loaded = false;
+    session.processor.debugInstruction.add((pc) => {
+        if (loaded ||= pc === at.main) then(pc);
+    });
+}
+
 // Go straight past the titles, whenever they come up, to a game.
 export function skipTitles(session, at) {
-    session.processor.debugInstruction.add((pc) => {
+    onceLoaded(session, at, (pc) => {
         if (pc === at.titles) session.writeMemory(at.driven, [1]);
         else if (pc === at.new_game) session.writeMemory(at.driven, [0]);
     });

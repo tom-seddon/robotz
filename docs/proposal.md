@@ -12,14 +12,20 @@ The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with everything in:
 | **Bank 1**: sprites and their masks | 11,984 | 32 poses for the player: sideways, each has 4 steps. The masks are whole bytes, for speed |
 | Tiles, and tables | 4,400 | |
 | Free | 0 | |
-| **Bank 2**: the rules, status bar, titles and high scores | 11,050 | 6.2K of that is the titles' pictures, packed, and letters |
-| **Free** | **5,334** | |
+| **Bank 2**: the rules, status bar, titles and high scores | 11,054 | 6.2K of that is the titles' pictures, packed, and letters |
+| **Free** | **1,746** | and 3,584 more that only the loading uses |
 
 | Main RAM, `&0E00`-`&417F` | Bytes | |
 |---|---|---|
 | Code: levels, sprites, interrupts, the main loop, and the sounds | 5,900 | the sounds are here for the interrupt |
 | 42 level maps, the 7 kinds of robot, the status bar, all packed | 6,300 | |
-| **Free** | **931** | |
+| **Free** | **547** | and 384 more, likewise |
+
+**Loading** (decision 28): `!BOOT` is 3K, and has the first title page in it, so that's up a third of a second after it starts.
+The rest comes in below the screen while the disc system's still using `&0E00`-`&18FF`: ART, CODE and LOW are packed, and go
+through a 9,984-byte buffer into the two banks, and MAIN goes straight to where it runs. LOW is the lowest 2.9K of main RAM's code,
+which waits in the second bank until the disc's done with. If memory's short, LOW's place there (`LowOrg`) and the
+loader's under the screen (`LoaderOrg`) are the first to look at, in `src/constants.6502`.
 
 ## 2. The display, and speed (decisions 7 and 8, agreed)
 
@@ -77,7 +83,7 @@ each of the 10 is fitted to the sound chip, a fiftieth of a second at a time, by
 sound good on a Master (Tom), and haven't been heard beside the ST's yet. This records each of the ST's and then ours:
 `.venv/bin/python tools/sounds.py build/sounds.wav`.
 
-## 5. The rest (decisions 11, 12, 18, 19, 23 and 27)
+## 5. The rest (decisions 11, 12, 18, 19, 23, 27 and 28)
 
 - **Controls**: the ST's is a joystick, 8 ways and fire. Keys Z, X, : and /, RETURN to fire; an analogue joystick too. ESCAPE
   gives up, and P pauses. A high score's name is typed.

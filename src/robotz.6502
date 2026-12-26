@@ -1,10 +1,12 @@
-\\ robotz.6502 - the game: the two banks, then main RAM's code with the loader that places it.
+\\ robotz.6502 - the game: the two banks, packed; then main RAM's code, the lowest of it packed with the loader that places it.
 
 INCLUDE "constants.6502"
 INCLUDE "../build/game/constants.6502"
 INCLUDE "memory.6502"
+INCLUDE "../submodules/baron/examples/compress/zx02.6502" ; what packs them: boot.6502 unpacks
 
-SECTION Art, org = &8000, load = &FFFF3000, filename = "ART", guard = &C000
+SECTION ArtFile, org = LoadAddr, load = &FFFF0000+LoadAddr, filename = "ART", guard = LoaderOrg
+SECTION Art, org = &8000, guard = &C000, transform = "zx02"
 .Sprites
     INCBIN "../build/game/sprites.bin"
 INCLUDE "../build/game/tables.6502"
@@ -29,12 +31,14 @@ INCLUDE "../build/game/tables.6502"
     INCBIN "../build/game/tiles.bin"
 .tilesend
 ENDSECTION
+ENDSECTION
 StepLists = CONCAT({RobotPics + RobotSteps + (0..<GeneratorPic-IdlePic)*StepBytes, GeneratorSteps + (0..<Pics-1-GeneratorPic)*StepBytes})
 TileCount = (tilesend-Tiles) DIV 64
 SpriteMaskPages = &1C
 ArtAt = WHERE(PicIsRobot, RobotPics + RobotOffset, Sprites + PicOffset)
 
-SECTION Code, org = &8000, load = &FFFF3000, filename = "CODE", guard = &C000
+SECTION CodeFile, org = LoadAddr, load = &FFFF0000+LoadAddr, filename = "CODE", guard = LoaderOrg
+SECTION Code, org = &8000, guard = LowOrg, transform = "zx02"
 INCLUDE "rules.6502"
 INCLUDE "status.6502"
 INCLUDE "sound.6502"
@@ -42,13 +46,24 @@ INCLUDE "front.6502"
 INCLUDE "../build/game/ruletables.6502"
 .codeend
 ENDSECTION
+ENDSECTION
 
-SECTION Robotz, org = LoadAddr, load = &FFFF0000+LoadAddr, exec = &FFFF0000+entry, filename = "ROBOTZ", guard = &7C00 ; loads in MODE 7
-.mainimage
-SECTION MainCode, org = MainCodeOrg
+SECTION LowFile, org = LoadAddr, load = &FFFF0000+LoadAddr, filename = "LOW", guard = LoaderOrg
+SECTION Low, org = LowOrg, guard = &C000, transform = "zx02"
+INCLUDE "entry.6502"
+.lowimage
+SECTION MainLow, org = MainCodeOrg
 INCLUDE "paint.6502"
 INCLUDE "irq.6502"
 INCLUDE "chip.6502"
+.lowend
+ENDSECTION
+ENDSECTION
+ENDSECTION
+LowBytes = lowend-MainCodeOrg
+ASSERT lowend >= LoadAddr, "the rest would load over the DFS's workspace"
+
+SECTION Main, org = lowend, load = &FFFF0000+lowend, filename = "MAIN", guard = LoaderOrg ; loads where it runs
 INCLUDE "sprites.6502"
 INCLUDE "dzx02.6502"
 INCLUDE "level.6502"
@@ -61,10 +76,5 @@ INCLUDE "game.6502"
     INCBIN "../build/game/maps.bin"
 .mainend
 ENDSECTION
-MainBytes = mainend-MainCodeOrg
-ASSERT mainend <= ScreenBase, "main RAM is full"
-INCLUDE "entry.6502"
-.robotzend
-ENDSECTION
 
-PRINT "Art: ", &C000-tilesend, " bytes free. Code: ", &C000-codeend, " free. Main RAM: code to &", ~PackedStatus, ", all to &", ~mainend, ", ", ScreenBase-mainend, " free"
+PRINT "Art: ", &C000-tilesend, " bytes free. Code: ", LowOrg-codeend, " free. Main RAM: code to &", ~PackedStatus, ", all to &", ~mainend, ", ", LoaderOrg-mainend, " free"

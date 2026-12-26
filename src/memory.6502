@@ -10,13 +10,14 @@
 \\   &0E00  code, then the packed levels and robots
 \\   &4180  the screen
 \\   &8000  the art's bank: sprites, their masks, tiles, tables; or the code's: the rules, status bar, sound, titles
+\\
+\\ constants.6502 has where things go while it loads.
 
 ZA_POOL &00..&FB, &FD..&FF              ; &FC: the MOS's IRQ entry saves A there
 
 VarsOrg = &0300
 RobotArtOrg = &0800
 MainCodeOrg = &0E00
-LoadAddr = &1900
 
 SECTION Vars, org = VarsOrg, guard = RobotArtOrg, virtual = TRUE
 .Map                                    ; the level's tiles, by row
