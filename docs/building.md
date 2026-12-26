@@ -30,7 +30,7 @@ PYTHON3 ?= /opt/local/bin/python3.14
 
 `build/robotz.ssd` starts with SHIFT+BREAK and needs 32K of sideways RAM, in any two banks. Z X : / walk and RETURN fires,
 or start the game with an analogue joystick's button to play with that. ESCAPE gives up. P pauses, and
-P again carries on. For a high score,
+P again carries on. V, on the titles, shows which commit it was built from. For a high score,
 type up to three letters: DELETE takes the last back, and RETURN ends it.
 
 **The disc needs neither Hatari nor Node**: the original's data comes from unpacking `ROBOTZ.TOS` in Unicorn. Those two
@@ -65,7 +65,7 @@ On Ubuntu 24.04 or Debian 13, with Node 24.15 or later from nodesource, nvm or t
 ```
 sudo apt install build-essential cmake ninja-build python3 python3-venv libsdl2-dev zlib1g-dev perl
 git submodule update --init --recursive
-make -j4                                      # the discs: no Hatari or Node needed
+make -j4 all build/plain.ssd                  # the discs: no Hatari or Node needed
 shasum -a 256 -c docs/expected.sha256         # what an ARM Mac made
 make tools
 make -j3 check                                # 38 lines that start "ok", none "WRONG", and it ends without an error
@@ -82,6 +82,8 @@ make nothing but ask Ninja, and a fresh clone.
   `tools/export.py` makes them all. The likeliest is `sounds.6502`, the only one worked out in floating point. It shouldn't be:
   its inputs were changed at random by up to a millionth, far more than one processor's rounding differs from another's, and
   the same 305 frames came out. If that's all that's different, the disc still works, and `make check-sound` should pass.
+- **The game's disc says which commit it's from**, so every commit's is different, and it isn't in the list. `build/plain.ssd` is: it's
+  the same but for that.
 - **The hashes are for the commit that last changed those files.** Anything that changes the game changes them: `make expected`
   notes them again. They're how Linux's discs are compared with macOS's: CI only has Linux.
 - **Hatari**: built without a desktop (`SDL_VIDEODRIVER=dummy`), and driven by its debugger's scripts from `tools/st.py`. CMake

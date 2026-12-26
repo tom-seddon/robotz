@@ -226,7 +226,7 @@ ZA_AUTO1 rank, name                     ; the row to draw, and where in Names th
 DeleteKey = Letters
 Typing = Letters+2
 
-\\ Wait for fire.
+\\ Wait for fire. V shows the version meanwhile.
 \\
 \\ Inputs:
 \\     X: frames, and there's one more
@@ -243,6 +243,9 @@ Typing = Letters+2
 .loop
     JSR next_frame
     LDA driven:BNE fired
+    LDA #&63:JSR key:BPL @+             ; V
+    JSR show_version
+.@
     LDX #0
     LDA &FE40:AND #&10:BNE @+           ; system VIA, port B: the joystick's button, 0 if it's down
     INX
@@ -264,6 +267,33 @@ Typing = Letters+2
     LDA held:BNE next
 .fired
     SEC
+    RTS
+}
+
+\\ Show which build this is, at the bottom left, until the next page.
+
+.show_version
+{
+    ZA_AUTO2 at                         ; local
+    ZA_AUTO1 half
+    LDA #LO(ScreenBase+(ScreenRows-1)*RowBytes):STA at
+    LDA #HI(ScreenBase+(ScreenRows-1)*RowBytes):STA at+1
+    LDX #0
+.letterloop
+    LDY #0
+.lineloop
+    LDA VersionBits,X:AND #&F0:STA half ; 4 pixels, in white: both bits of each
+    LSR A:LSR A:LSR A:LSR A:ORA half:STA (at),Y
+    TYA:ORA #8:TAY
+    LDA VersionBits,X:AND #15:STA half
+    ASL A:ASL A:ASL A:ASL A:ORA half:STA (at),Y
+    TYA:AND #7:TAY
+    INX
+    INY:CPY #8:BNE lineloop
+    LDA at:CLC:ADC #16:STA at:BCC @+
+    INC at+1
+.@
+    CPX #LEN(Version)*8:BNE letterloop
     RTS
 }
 

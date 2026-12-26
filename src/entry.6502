@@ -3,6 +3,8 @@
 
 Time = &80                              ; as boot.6502's
 FirstPage = 51                          ; frames
+Pattern = &80                           ; nine bytes, once the time's been
+Letter = &89
 
 .entry
 {
@@ -15,6 +17,18 @@ FirstPage = 51                          ; frames
     LDA Time:CMP #FirstPage*2:BCC timeloop
 .@
 .timed
+    LDX #LEN(Version)-1                 ; the version's letters, from the OS while there is one
+.letterloop
+    STX Letter
+    LDA VersionText,X:STA Pattern
+    LDA #10:LDX #Pattern:LDY #0:JSR &FFF1 ; read a character's definition
+    LDA Letter:ASL A:ASL A:ASL A:ORA #7:TAY
+    LDX #7
+.byteloop
+    LDA Pattern+1,X:STA VersionBits,Y
+    DEY:DEX:BPL byteloop
+    LDX Letter:DEX:BPL letterloop
+
     LDA #143:LDX #12:LDY #255:JSR &FFF4 ; claim NMIs from the filing system
     LDA #140:LDX #0:JSR &FFF4           ; *TAPE: the DFS is done with
     LDA #129:LDX #0:LDY #255:JSR &FFF4  ; which machine?
@@ -72,3 +86,11 @@ FirstPage = 51                          ; frames
     CLI
     JMP main
 }
+
+\\ Which build this is, from tools/version.py by way of the Makefile. front.6502 shows it, so this stays, in what's LOW's.
+
+.VersionText
+    EQUS Version
+.VersionBits                            ; 8 bytes a letter
+    SKIP LEN(Version)*8
+    ASSERT LEN(Version) <= 32

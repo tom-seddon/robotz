@@ -5,7 +5,7 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 38 chec
 
 | Where | State |
 |---|---|
-| A real Master 128 | Tom has played it: plays well, sounds good, and the titles and high scores look good. Not yet tried there: pausing (P), and the title page while it loads |
+| A real Master 128 | Tom has played it: plays well, sounds good, and the titles and high scores look good. The title page while it loads looks good to Tom too (`bf785d5`). Not yet heard of: pausing (P), and the version (V) |
 | A real Model B, the target | **not tried**. It needs 32K of sideways RAM |
 | jsbeeb: B with either DFS, Master | every check |
 | b2, b-em | not tried |
@@ -21,7 +21,7 @@ releases, and is only ever fast-forwarded to `main`.
 1. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
 2. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
    ST's and then ours.
-3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18, 23, 27 and 28). Tom's been told of
+3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18, 23 and 27 to 29). Tom's been told of
    them all and hasn't objected.
 4. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
 5. A real release, when Tom asks: the CI part of `docs/building.md` says how.

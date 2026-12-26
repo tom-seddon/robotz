@@ -5,9 +5,9 @@
 // Holds the keys that the ST's stick was given, frame for frame, and compares the table at every frame waited for, and when
 // each game started. A name that the ST's stick picked is typed here instead: first at random, with DELETE and keys that
 // shouldn't count, compared every frame with what should be there, and then the ST's name, so that the tables stay the same.
-// Then the pages, the cursor, the joystick, giving up, pausing, and the cheat, on a B and a Master.
+// Then the pages, the version, the cursor, the joystick, giving up, pausing, and the cheat, on a B and a Master.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { BBC } from "jsbeeb/src/keymap.js";
 import { boot, onceLoaded, runPart, symbols } from "./jsbeeb.mjs";
 
@@ -15,7 +15,8 @@ const Disc = process.env.DISC || "build/robotz.ssd", Symbols = process.env.SYMBO
 const { runs, pages } = JSON.parse(readFileSync("build/game/front.json"));
 const Keys = { left: [1, 6], right: [2, 4], fire: [9, 4], up: [8, 4], down: [8, 6], escape: [0, 7], p: [7, 3], q: [0, 1], l: [6, 5] };
 const Words = [[4, 6], [2, 2], [3, 3], [3, 2], [2, 6], [7, 3], [3, 3], [2, 2], [1, 5], [6, 5], [2, 2], [4, 4]];   // BERT PRESLEY
-const ScreenBase = 0x4180;
+const ScreenBase = 0x4180, Version = process.env.VERSION || readFileSync("build/version.txt", "latin1").trim();
+const Font = readFileSync(new URL("../node_modules/jsbeeb/public/roms/os.rom", import.meta.url));     // the OS's letters, from SPACE
 
 async function machine(model) {
     const s = await boot(model, Disc), at = symbols(Symbols), cpu = s.processor;
@@ -103,19 +104,34 @@ async function chain(run, which) {
 async function rest(model) {
     const { s, at, cpu, peek, hold } = await machine(model), result = { frames: 0, ends: 0, wrong: [] };
     const expect = (what, have, want) => { if (have !== want) result.wrong.push({ model, what, have, want }); };
-    const page = (name) => {
+    const off = (name) => {
         const lines = Buffer.from(pages[name], "base64");
         let wrong = 0;
         for (let y = 0; y < 200; y++)
             for (let x = 0; x < 80; x++) wrong += cpu.peekmem(ScreenBase + (y >> 3) * 640 + x * 8 + (y & 7)) !== lines[y * 80 + x];
-        expect(`${name}: bytes wrong`, wrong, 0);
+        return wrong;
     };
+    const page = (name) => expect(`${name}: bytes wrong`, off(name), 0);
     const axes = [0x8000, 0x8000];
     for (const axis of [0, 1]) cpu.adconverter.setChannelSource(axis, { getValue: () => axes[axis], dispose() {} });
     let waits = 0, ways;                        // (`ways` once they're read: they're half-read at times)
     cpu.debugInstruction.add((pc) => { waits += pc === at.next_frame && peek("front") === 1; if (pc === at["main.stickread"]) ways = peek("stick") & 15; });
     while (waits < 20) await s.runFrames(1);        // (tools/boot_check.mjs has the first page, as it loads)
     page("credits");
+    // V: the version, at the bottom left, as the OS writes it, and nothing else changes
+    const version = async (what) => {
+        const before = [...Array(16000).keys()].map((i) => cpu.peekmem(ScreenBase + i));
+        [...Version].forEach((c, i) => {
+            for (let line = 0; line < 8; line++) {
+                const bits = Font[(c.charCodeAt(0) - 32) * 8 + line], to = 24 * 640 + i * 16 + line;
+                before[to] = (bits >> 4) * 17, before[to + 8] = (bits & 15) * 17;
+            }
+        });
+        hold(BBC.V, true), await s.runFrames(3), hold(BBC.V, false), await s.runFrames(2);
+        expect(`V on ${what}: bytes wrong`, before.reduce((n, v, i) => n + (cpu.peekmem(ScreenBase + i) !== v), 0), 0);
+        if (process.env.SHOTS) writeFileSync(`build/shot-version-${what.replaceAll(" ", "-")}.png`, await s.screenshot());
+    };
+    await version("the credits");
     // the cursor: 16 frames in 32, where the next letter goes, and not once the name's done
     let entry = 0, asked = 0, tables = 0;
     cpu.debugInstruction.add((pc) => {
@@ -242,15 +258,18 @@ async function rest(model) {
     await cursor("once it's done", -1);
     // round the pages and back to the table, twice: it's only asked for once
     let titled = 0;
-    cpu.debugInstruction.add((pc) => { if (pc === at["titles.second"]) page("title"), titled++; });
+    cpu.debugInstruction.add((pc) => { if (pc === at["titles.second"] && titled++ < 2) page("title"); });
     const named = [...Array(24).keys()].map((i) => peek("Names", i)).join(), before = tables;
     for (let i = 0; tables < before + 2 && i < 2200; i++) await s.runFrames(1);
     await s.runFrames(20);
     expect("names asked for, with the table shown twice more", `${asked}, ${tables - before}`, "1, 2");
     expect("the first page, each time", titled, 2);
+    await version("the scores");
     await cursor("when the table's come round again", -1);
     await tap("DELETE"), await tap("X");
     expect("names once the table's come round again", [...Array(24).keys()].map((i) => peek("Names", i)).join(), named);
+    for (let i = 0; off("title") && i < 800; i++) await s.runFrames(1);
+    await s.runFrames(3), await version("the title");
     await start((on) => hold(Keys.fire, on));
     expect("joystick, by the keys", peek("joystick"), 0);
     axes[0] = 0xffff;
@@ -286,6 +305,6 @@ const results = await Promise.all(jobs.map(async (what) => {
 const sum = (what) => results.reduce((n, r) => n + (r[what] ?? 0), 0), wrong = results.flatMap((r, i) => r.wrong.map((w) => ({ job: jobs[i], ...w })));
 const names = sum("names"), typed = sum("typed");
 const total = runs.reduce((n, r) => n + r.ends.length, 0), good = !wrong.length && sum("ends") === total;
-console.log(`${good ? "ok   " : "WRONG"} the titles: ${sum("ends")} of ${total} ended games' high scores and names the same as the ST's, over ${sum("frames")} frames; ${names} names typed, right at each of ${typed} frames; pages, cursor, joystick, giving up, pausing and the cheat, on a B and a Master`);
+console.log(`${good ? "ok   " : "WRONG"} the titles: ${sum("ends")} of ${total} ended games' high scores and names the same as the ST's, over ${sum("frames")} frames; ${names} names typed, right at each of ${typed} frames; pages, version, cursor, joystick, giving up, pausing and the cheat, on a B and a Master`);
 for (const w of wrong.slice(0, 10)) console.log("     ", JSON.stringify(w));
 process.exitCode = good ? 0 : 1;

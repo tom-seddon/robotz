@@ -12,8 +12,8 @@ The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with everything in:
 | **Bank 1**: sprites and their masks | 11,984 | 32 poses for the player: sideways, each has 4 steps. The masks are whole bytes, for speed |
 | Tiles, and tables | 4,400 | |
 | Free | 0 | |
-| **Bank 2**: the rules, status bar, titles and high scores | 11,054 | 6.2K of that is the titles' pictures, packed, and letters |
-| **Free** | **1,746** | and 3,584 more that only the loading uses |
+| **Bank 2**: the rules, status bar, titles and high scores | 11,136 | 6.2K of that is the titles' pictures, packed, and letters |
+| **Free** | **1,664** | and 3,584 more that only the loading uses, but for 180 or so that have the version |
 
 | Main RAM, `&0E00`-`&417F` | Bytes | |
 |---|---|---|
@@ -83,10 +83,11 @@ each of the 10 is fitted to the sound chip, a fiftieth of a second at a time, by
 sound good on a Master (Tom), and haven't been heard beside the ST's yet. This records each of the ST's and then ours:
 `.venv/bin/python tools/sounds.py build/sounds.wav`.
 
-## 5. The rest (decisions 11, 12, 18, 19, 23, 27 and 28)
+## 5. The rest (decisions 11, 12, 18, 19, 23 and 27 to 29)
 
 - **Controls**: the ST's is a joystick, 8 ways and fire. Keys Z, X, : and /, RETURN to fire; an analogue joystick too. ESCAPE
-  gives up, and P pauses. A high score's name is typed.
+  gives up, and P pauses. A high score's name is typed. V shows the
+  version, on the titles.
 - **Nothing's loaded** once it runs: the levels, title, credits and high score pictures are all in memory.
 - **As the original**: 42 levels, then round again; its rules, timings and scores, and its cheat.
 

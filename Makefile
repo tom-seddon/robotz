@@ -85,8 +85,13 @@ $(IMAGE): tools/st_unpack.py orig/robotz/ROBOTZ.TOS | $(VENV)
 GAME = build/game
 $(GAME)/constants.6502: tools/export.py tools/titles.py tools/sounds.py tools/stgfx.py tools/palettes.py $(IMAGE) build/zx02 | $(VENV)
 	$(PY) tools/export.py build/zx02 $(GAME)
-build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
-	$(BARON) -v --opt 2 --title ROBOTZ --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
+# The disc says which commit it's from, so there's another that doesn't, build/plain.ssd, to compare with other machines'.
+build/version.txt: always | $(VENV)
+	@$(PY) tools/version.py $@
+build/plain.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
+	$(BARON) --opt 2 --title ROBOTZ -D 'Version="00000000-0000-00000"' -o $@ src/boot.6502 src/robotz.6502
+build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 build/version.txt $(BARON)
+	$(BARON) -v --opt 2 --title ROBOTZ -D "Version=\"$$(cat build/version.txt)\"" --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
 	@grep -a '^Art:' build/robotz.lst
 
 # Its disc in a zip, for giving out, named by the commit. GitHub's build runs this too.
@@ -152,12 +157,12 @@ $(GAME)/st.json: tools/scenes.py tools/st.py $(GAME)/constants.6502 $(IMAGE) $(H
 $(GAME)/scenes.json: $(GAME)/st.json
 	$(PY) tools/scenes.py EXPECT $(GAME) > /dev/null
 
-# What came out, to compare on another machine: shasum -a 256 -c docs/expected.sha256
-expected: all $(GAME)/scenes.json $(GAME)/rules.json $(GAME)/front.json
-	shasum -a 256 $(IMAGE) $(GAME)/*.6502 $(GAME)/[!s]*.bin $(GAME)/s[!c]*.bin build/robotz.ssd build/viewer.ssd > docs/expected.sha256
+# What came out, to compare on another machine: make all build/plain.ssd, then shasum -a 256 -c docs/expected.sha256
+expected: all build/plain.ssd $(GAME)/scenes.json $(GAME)/rules.json $(GAME)/front.json
+	shasum -a 256 $(IMAGE) $(GAME)/*.6502 $(GAME)/[!s]*.bin $(GAME)/s[!c]*.bin build/plain.ssd build/viewer.ssd > docs/expected.sha256
 	shasum -a 256 $(GAME)/*.json $(GAME)/screens.bin > docs/expected-checks.sha256
 
 clean:
-	rm -rf build/st build/game build/busiest build/viewer build/viewer.* build/robotz.*
+	rm -rf build/st build/game build/busiest build/viewer build/viewer.* build/robotz.* build/plain.ssd build/version.txt
 distclean:
 	rm -rf build .venv node_modules
