@@ -1,10 +1,10 @@
-"""The titles in 4 colours, black, blue, red and white, with nothing dithered.
+"""The titles in 4 colours, black, blue, red and white, with only the robot dithered.
 
 Usage: titles.py OUT.png      each page, the ST's beside ours
 
-The ST's pictures are dithered themselves, so a table from its colours to ours leaves specks. Lines and lettering do go by
-a table; the robot is blurred and then split into tones; the logo goes from white to blue to red by whole lines, over more
-lines than the ST's does; and the badge is drawn afresh, as it's too small for its shading to survive.
+Lines and lettering are solid, by a table from the ST's colours: dithered, they look busy. The robot's shading is dithered,
+as the ST's own is. The logo goes from white to blue to red by whole lines, over more lines than the ST's does; and the badge
+is drawn afresh, as it's too small for its shading to survive.
 """
 import sys
 
@@ -15,8 +15,10 @@ import stgfx
 Black, Blue, Red, White = range(4)                          # logical colours
 # The ST's: 1 bright orange, 2-3 blues, 4-7 orange to dark red, 8-15 dark purple to white
 Lines = np.array([0, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 3, 3, 3, 3])
-Purple = np.array([0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8])      # how light
-Orange = np.array([0, 0, 0, 0, 3, 2.5, 1.6, .6, 0, 0, 0, 0, 0, 0, 0, 0])
+# The robot's: two of ours, and how many sixteenths of the second. Purples from blue to white, oranges in red
+Ramps = {4: (0, 2, 12), 5: (0, 2, 10), 6: (0, 2, 8), 7: (0, 2, 4), 8: (0, 1, 4), 9: (0, 1, 8), 10: (1, 1, 0), 11: (1, 3, 4),
+         12: (1, 3, 8), 13: (1, 3, 12), 14: (3, 3, 0), 15: (3, 3, 0)}
+Order = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
 Height = 200
 LogoTop, CreditsLines = 32, 150                             # what the credits change
 FootTop = 164
@@ -26,16 +28,9 @@ Striped = np.array([line in (0, 2, 5) for line in range(12)])
 Inks = np.array([np.where(Striped, Red, White), np.where(Striped, Blue, Red)])
 
 
-def blur(values):
-    for axis in (0, 1):
-        values = (np.roll(values, 1, axis) + 2 * values + np.roll(values, -1, axis)) / 4
-    return values
-
-
-def areas(picture, diagonal):
+def areas(picture):
     """Each area of one colour: a mask."""
     height, width = picture.shape
-    around = [(j, i) for j in (-1, 0, 1) for i in (-1, 0, 1) if (j or i) and (diagonal or not (j and i))]
     seen = np.zeros(picture.shape, bool)
     for start in np.ndindex(picture.shape):
         if seen[start]:
@@ -45,7 +40,7 @@ def areas(picture, diagonal):
         while todo:
             y, x = todo.pop()
             area[y, x] = True
-            for j, i in around:
+            for j, i in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                 at = y + j, x + i
                 if 0 <= at[0] < height and 0 <= at[1] < width and not seen[at] and picture[at] == picture[start]:
                     seen[at] = True
@@ -54,14 +49,10 @@ def areas(picture, diagonal):
 
 
 def robot(picture):
-    """Its tones, without the specks: they take the colour round them."""
-    light, warm = blur(Purple[picture].astype(float)), blur(Orange[picture])
-    made = np.where((warm >= 1) & (warm > light), Red, np.where(light >= 4.6, White, np.where(light >= 1.6, Blue, Black)))
-    for area in list(areas(made, True)):
-        colour = made[area][0]
-        if area.sum() < (8 if colour == White else 3):
-            near = np.any([np.roll(area, (j, i), (0, 1)) for j in (-1, 0, 1) for i in (-1, 0, 1)], 0) & ~area
-            made[area] = np.bincount(made[near]).argmax()
+    y, x = np.indices(picture.shape)
+    made = np.zeros(picture.shape, int)
+    for colour, (low, high, sixteenths) in Ramps.items():
+        made = np.where(picture == colour, np.where(Order[y & 3, x & 3] < sixteenths, high, low), made)
     return made
 
 
@@ -108,7 +99,7 @@ def pages(original):
     changed = second != first
     outline = changed & (second == 1)
     logo = outline.copy()
-    for area in areas(outline.astype(int), False):
+    for area in areas(outline):
         if not outline[area][0] and not area[0, 0] and changed[area].mean() > .5:
             logo |= area
     return title, np.where(logo, np.where(outline, Red, logo_ink()[:, None]), title)
