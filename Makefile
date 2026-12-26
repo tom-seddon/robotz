@@ -1,7 +1,7 @@
 # Robotz for the BBC Micro. docs/building.md says what this needs, on Linux and macOS.
 #
 #   make             the game, build/robotz.ssd, and the palette viewer, build/viewer.ssd
-#   make release     the game's disc in dist/, named by its commit: robotz-YYYYMMDD-HHMM-xxxxx.ssd
+#   make release     the game's disc in a zip, named by its commit: dist/robotz-YYYYMMDD-HHMM-xxxxx.zip
 #   make tools       everything the build and the checks run: Baron, Hatari, the Python packages, jsbeeb
 #   make check       every check: check-st (the original, in Hatari) and check-beeb (the discs, in jsbeeb)
 #   make allrules    all 126 of the ST's games compared with ours, where check has 42: for work on the rules
@@ -89,13 +89,9 @@ build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
 	$(BARON) -v --opt 2 --title ROBOTZ --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
 	@grep -a '^Art:' build/robotz.lst
 
-# Its disc for giving out, named as Super Sprint's are: the commit's time in UTC, then 5 digits of its hash, and "m" if
-# the tree has changes. GitHub's build runs this too.
-release: build/robotz.ssd
-	@mkdir -p dist
-	@name=robotz-$$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d-%H%M)-$$(git rev-parse --short=5 HEAD) && \
-	if [ -n "$$(git status --porcelain)" ]; then name=$${name}m; fi && \
-	cp build/robotz.ssd "dist/$$name.ssd" && echo "dist/$$name.ssd"
+# Its disc in a zip, for giving out, named by the commit. GitHub's build runs this too.
+release: build/robotz.ssd | $(VENV)
+	@$(PY) tools/release.py dist
 
 # The palette options (docs/proposal.md): a disc to see them on a BBC, and pictures of them
 

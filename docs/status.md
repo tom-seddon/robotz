@@ -25,7 +25,8 @@ original's files.
    ST's and then ours.
 5. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18 and 23). Tom's been told of
    them all and hasn't objected.
-6. A release, when Tom asks: the CI part of `docs/building.md` says how.
+6. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
+7. A release, when Tom asks: the CI part of `docs/building.md` says how.
 
 ## Working with Tom
 

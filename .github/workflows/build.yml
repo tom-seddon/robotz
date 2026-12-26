@@ -1,9 +1,9 @@
 # Build the game's disc, on Linux, at each push. That's all: `make check` is run before pushing (docs/building.md), and
 # needs Hatari and jsbeeb, which this doesn't.
 #
-# The disc is named by its commit, as `make release` does: robotz-YYYYMMDD-HHMM-xxxxx.ssd, the time in UTC. Every build
-# keeps it as an artifact. A push to the branch ci-build makes a release of it too, with the same name, as Super Sprint's
-# does: fast-forward ci-build when a release is wanted. Building a commit again replaces its release's disc.
+# `make release` puts the disc in a zip named by its commit, robotz-YYYYMMDD-HHMM-xxxxx.zip, the time in UTC. Every build
+# keeps that as an artifact. A push to the branch ci-build makes a release of it too, with the same name, as Super Sprint's
+# does: fast-forward ci-build when a release is wanted. Building a commit again replaces its release's zip.
 name: Build
 
 on:
@@ -37,7 +37,7 @@ jobs:
         run: command -v ninja || { sudo apt-get update && sudo apt-get install -y ninja-build; }
       - name: Build
         run: make -j4
-      - name: Name the disc
+      - name: Name and zip it
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git status --porcelain
@@ -45,13 +45,12 @@ jobs:
             exit 1
           fi
           make release
-          cd dist
-          sha256sum *.ssd
-          echo "NAME=$(basename *.ssd .ssd)" >> "$GITHUB_ENV"
+          unzip -t dist/*.zip
+          echo "NAME=$(basename dist/*.zip .zip)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/*.ssd
-          archive: false                # (the disc itself, under its own name, not in a zip)
+          path: dist/*.zip
+          archive: false                # (it's a zip already, and this keeps its name)
           if-no-files-found: error
       - name: Release it
         if: github.ref == 'refs/heads/ci-build'
@@ -64,11 +63,16 @@ jobs:
             echo
             echo "For a BBC Master, or a Model B with 32K of sideways RAM. SHIFT+BREAK starts it."
             echo
-            echo "SHA-256: \`$(sha256sum < "dist/$NAME.ssd" | cut -d ' ' -f 1)\`"
+            echo 'SHA-256:'
+            echo
+            echo '```'
+            unzip -p "dist/$NAME.zip" "$NAME.ssd" | sha256sum | sed "s/-$/$NAME.ssd/"
+            (cd dist && sha256sum "$NAME.zip")
+            echo '```'
           } > build/notes.md
           if gh release view "$NAME" > /dev/null 2>&1; then
-            gh release upload "$NAME" "dist/$NAME.ssd" --clobber
+            gh release upload "$NAME" "dist/$NAME.zip" --clobber
             gh release edit "$NAME" --notes-file build/notes.md
           else
-            gh release create "$NAME" "dist/$NAME.ssd" --target "$GITHUB_SHA" --title "$NAME" --notes-file build/notes.md
+            gh release create "$NAME" "dist/$NAME.zip" --target "$GITHUB_SHA" --title "$NAME" --notes-file build/notes.md
           fi
