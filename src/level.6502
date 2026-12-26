@@ -8,13 +8,16 @@
 \\ Outputs:
 \\     Map, RobotPics: the level's
 \\     every object and shot: gone, and not on the screen
+\\     the code's bank is in
 
 ZA_AUTO1 level
-ZA_AUTO1 lastidle                       ; its robots' last waiting picture
+ZA_AUTO1 kind                           ; of robot
+ZA_AUTO1 lastidle                       ; their last waiting picture
 
 .show_level
 {
     LDA #8:STA &FE00:LDA #&F0:STA &FE01 ; CRTC R8: display off
+    LDA artbank:STA &FE30
 
     LDA level:ASL A:TAX
     LDA #LO(PackedMaps):CLC:ADC MapStart,X:STA src
@@ -22,7 +25,7 @@ ZA_AUTO1 lastidle                       ; its robots' last waiting picture
     LDA #LO(Map):STA dst:LDA #HI(Map):STA dst+1
     JSR unpack
 
-    LDX level:LDY LevelType,X
+    LDX level:LDY LevelType,X:STY kind
     LDA IdleFrames,Y:CLC:ADC #IdlePic-1:STA lastidle
     TYA:ASL A:TAX
     LDA #LO(PackedRobots):CLC:ADC RobotStart,X:STA src
@@ -46,6 +49,11 @@ ZA_AUTO1 lastidle                       ; its robots' last waiting picture
     LDA #LO(ScreenBase+24*RowBytes):STA dst:LDA #HI(ScreenBase+24*RowBytes):STA dst+1
     JSR unpack
 
+    LDX #StatusDigits-1:LDA #&FF
+.digitloop
+    STA StatusShown,X
+    DEX:BPL digitloop
+    LDA codebank:STA &FE30
     LDA #8:STA &FE00:LDA #&C0:STA &FE01 ; and on, without the cursor
     RTS
 }

@@ -1,0 +1,857 @@
+\\ rules.6502 - the ST's rules, a pass at a time and in its order: docs/st-rules.md. tools/rules_check.mjs has the ST's
+\\ own code play the same games.
+\\
+\\ An object's gone if its picture is 0, but keeps its place: the ST looks at that too. Places across are in 2 pixels, as
+\\ the sprites', and the player and shots have an odd pixel as well.
+
+SECTION Cells, org = &0D10, guard = MainCodeOrg, virtual = TRUE
+.Cells                                  ; what's in each: 0, floor; or one of these
+    SKIP MapColumns*MapRows
+ENDSECTION
+WallCell = 1
+GeneratorCell = &FD
+ExitCell = &FE
+RobotCell = &FF                         ; one that's waiting: one that's walking isn't marked
+
+SECTION Vars2, org = VarsEnd, guard = Busy, virtual = TRUE
+.Stun                                   ; by robot: passes it's stunned for
+    SKIP MaxRobots
+.RobotHits                              ; and hits it can take
+    SKIP MaxRobots
+.GeneratorHits
+    SKIP MaxGenerators
+.ShotOdd
+    SKIP Shots
+.ShotOwner                              ; 0, the player's; 1, a robot's. It stays when a robot's shot has gone
+    SKIP Shots
+ENDSECTION
+
+Up = 1
+Down = 2
+Left = 4
+Right = 8
+Fire = &80
+
+ZA_AUTO1 stick                          ; which of those are held
+ZA_AUTO2 score, time, seed
+ZA_AUTO1 lives
+ZA_AUTO1 odd                            ; the player's odd pixel
+ZA_AUTO1 facing                         ; the last way it went
+ZA_AUTO1 firing                         ; 1 while its shot's in the air
+ZA_AUTO1 dying                          ; 0, or how far gone it is: at Dead, that's that
+ZA_AUTO1 dietime, dieframe
+ZA_AUTO1 finished                       ; 1 once it's out
+ZA_AUTO1 opened, opening                ; 1 once the exit's open, and until it's drawn
+ZA_AUTO1 exit1, exit2                   ; its cells
+ZA_AUTO1 robots, robotsleft, generatorsleft
+ZA_AUTO1 walker                         ; whose turn it is to walk, from 0
+ZA_AUTO1 walking                        ; 1 if it is
+ZA_AUTO1 steps, walkway, walktime
+ZA_AUTO1 shooter, shoottime             ; whose turn it is to fire
+ZA_AUTO2 inflight                       ; the ST's count of robots' shots, which goes wrong: see spawn
+ZA_AUTO1 idleframe, idletime
+ZA_AUTO1 bounce
+ZA_AUTO1 bangframe, bangtime
+ZA_AUTO1 cheat
+
+Dead = 5
+LevelTime = 3000
+StunTime = 250
+
+\\ Play a pass.
+\\
+\\ Inputs:
+\\     stick
+\\
+\\ Outputs:
+\\     ObjX, ObjY, ObjPic, ShotOn, ShotX, ShotY
+\\     finished, dying
+
+.rules
+{
+    LDA time:BNE @+
+    LDA time+1:BEQ timedone
+    DEC time+1
+.@
+    DEC time
+.timedone
+
+    LDX bounce
+    LDA Bounces,X:LDY #MaxGenerators-1
+.generatorloop
+    LDX ObjPic+GeneratorObject,Y:BEQ @+
+    STA ObjPic+GeneratorObject,Y
+.@
+    DEY:BPL generatorloop
+    LDX bounce:INX:CPX #25:BNE @+
+    LDX #0
+.@
+    STX bounce
+
+    LDA ObjPic+ExplosionObject:BEQ bangdone
+    DEC bangtime:BPL bangdone
+    LDA #2:STA bangtime
+    LDA bangframe:INC bangframe
+    CMP #4:BCC @+
+    LDA #256-ExplosionPic-1             ; none
+.@
+    ADC #ExplosionPic:STA ObjPic+ExplosionObject
+.bangdone
+
+    LDX #MaxRobots-1
+.stunloop
+    LDA Stun,X:BEQ @+
+    DEC Stun,X
+.@
+    DEX:BPL stunloop
+
+    JSR move_player
+    JSR walk_robots
+    JSR idle_robots
+    JSR move_shots
+    JSR robots_fire
+    LDA robotsleft:ORA opened:BNE done
+    INC opened:INC opening
+    LDA #SoundOpen:JSR play
+    LDA #ExitCell
+    LDX exit1:STA Cells,X
+    LDX exit2:STA Cells,X
+    LDA #BlankTile
+    STA Map,X
+    LDX exit1:STA Map,X
+.done
+    RTS
+
+.Bounces
+    EQUB GeneratorPic + {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0}
+}
+
+\\ The ST's random numbers: TOS 1.04 has seed = seed * 3141592621 + 1, and uses bits 8 up. The rules want 4 of them at most,
+\\ which come from the seed's low 12.
+\\
+\\ Outputs:
+\\     A: random, in bits 0-3
+\\     X: preserved
+
+.random
+{
+    ZA_AUTO1 low, high                  ; local: what the seed was
+
+    LDA seed:STA low:LDY seed+1:STY high
+    ASL A:ROL seed+1:ASL A:ROL seed+1   ; x 5
+    JSR addseed
+    ASL A:ROL seed+1                    ; x 11
+    JSR addseed
+    ASL A:ROL seed+1:ASL A:ROL seed+1   ; x 45
+    JSR addseed
+    STA seed
+    LDA low:ASL A:CLC:ADC low:ASL A     ; x 1581, near enough: bits 12 up are of no use
+    CLC:ADC seed+1:STA seed+1
+    INC seed:BNE @+
+    INC seed+1
+.@
+    LDA seed+1
+    RTS
+
+.addseed
+    CLC:ADC low:TAY
+    LDA seed+1:ADC high:STA seed+1
+    TYA
+    RTS
+}
+
+\\ A: what to add to the score. With the cheat on, there isn't one.
+
+.add_score
+{
+    LDY cheat:BNE none
+    CLC:ADC score:STA score
+    BCC @+
+    INC score+1
+.@
+    RTS
+.none
+    LDA #0:STA score:STA score+1
+    RTS
+}
+
+\\ The cell an object's top left corner is in.
+\\
+\\ Inputs:
+\\     X: the object
+\\
+\\ Outputs:
+\\     A, Y: the cell
+\\     X: preserved
+
+.cell_of
+{
+    ZA_AUTO1 column                     ; local
+    LDA ObjX,X:LSR A:LSR A:LSR A:STA column
+    LDA ObjY,X:LSR A:LSR A:LSR A:LSR A:TAY
+    LDA MapRow,Y:CLC:ADC column:TAY
+    RTS
+}
+
+\\ The player: fire, walk, and if that's into anything, die.
+
+.move_player
+{
+    ZA_AUTO1 oldx, oldodd, oldy         ; local
+    LDA dying:BEQ alive
+    LDA dietime:BEQ @+
+    DEC dietime
+    RTS
+.@
+    LDA #3:STA dietime
+    LDA dieframe:CMP #4:BEQ gone
+    ADC #ExplosionPic:STA ObjPic        ; (C clear)
+    INC dieframe
+    RTS
+.gone
+    INC dying
+    LDA #0:STA ObjPic
+    RTS
+
+.alive
+    LDA stick:BPL notfired
+    LDA firing:BNE notfired
+    LDX facing
+    LDA odd:CLC:ADC MuzzleX,X:LSR A
+    PHP
+    CLC:ADC ObjX:STA newx
+    LDA #0:PLP:ROL A:STA newodd
+    LDA ObjY:CLC:ADC MuzzleY,X:STA newy
+    LDA #0:JSR spawn                    ; if there's no room it's lost, and there won't be another
+    INC firing
+    LDY #OverGenerator+OverRobot+OverOpen:LDA #SoundFire:JSR play_unless
+.notfired
+
+    LDA ObjX:STA oldx:LDA odd:STA oldodd:LDA ObjY:STA oldy
+    LDA stick:AND #15:BEQ still
+    STA facing
+    LSR A:BCC @+
+    DEC ObjY
+.@
+    LSR A:BCC @+
+    INC ObjY
+.@
+    LSR A:BCC notleft
+    LDA odd:EOR #1:STA odd:BEQ moved
+    DEC ObjX
+    JMP moved
+.notleft
+    LSR A:BCC moved
+    LDA odd:EOR #1:STA odd:BNE moved
+    INC ObjX
+.moved
+    JSR pose
+.still
+    JSR touching:BEQ done
+    CMP #ExitCell:BEQ out
+
+    LDA oldx:STA ObjX:LDA oldodd:STA odd:LDA oldy:STA ObjY
+    LDA stick:AND #Left+Right:BEQ @+    ; its picture goes with its place across, but not with its line
+    JSR pose
+.@
+    LDA #1:STA dying
+    LDA #SoundDie:JMP play
+.done
+    RTS
+
+.out
+    INC finished
+    JMP bonus
+
+.MuzzleX                                ; by way: where a shot starts
+    EQUB 0, 10, 4, 0, 3, 5, 2, 0, 13, 12, 6
+.MuzzleY
+    EQUB 0, 1, 13, 0, 6, 2, 7, 0, 6, 5, 11
+}
+
+\\ The player's picture, for the way it's facing and its place.
+
+.pose
+{
+    LDX facing
+    LDA Poses,X:LSR A:TAY               ; C set: its step's by its place across
+    LDA ObjY:BCC @+
+    LDA ObjX:ASL A
+.@
+    AND #12:LSR A:LSR A:STA ObjPic
+    TYA:ORA ObjPic
+    SEC:ROL A:STA ObjPic
+    RTS
+
+.Poses                                  ; by way: the first of its 4 steps, twice, and 1 for a way across
+    EQUB 0, 0*2, 4*2, 0, 24*2+1, 28*2+1, 20*2+1, 0, 12*2+1, 8*2+1, 16*2+1
+}
+
+\\ What the player's touching, at the four points the ST looks at: 3 and 10 pixels across it, 3 and 13 down.
+\\
+\\ Outputs:
+\\     A: the first of them that isn't floor, or 0. Z set likewise
+
+.touching
+{
+    ZA_AUTO1 left, right, at            ; local
+    LDA ObjX:SEC:ADC odd:LSR A:LSR A:LSR A:STA left
+    LDA ObjX:CLC:ADC #5:LSR A:LSR A:LSR A:STA right
+    LDA ObjY:CLC:ADC #3:JSR row:BNE found
+    LDA ObjY:CLC:ADC #13
+.row
+    LSR A:LSR A:LSR A:LSR A:TAY
+    LDA MapRow,Y:STA at
+    CLC:ADC left:TAY
+    LDA Cells,Y:BNE found
+    LDA at:ADC right:TAY                ; (C clear)
+    LDA Cells,Y
+.found
+    RTS
+}
+
+\\ The robot whose turn it is waits, or steps, or picks a way towards the player: a cell, in 8 steps.
+
+.walk_robots
+{
+    ZA_AUTO1 here, free, across         ; local
+    LDX walker
+.lookloop
+    LDA ObjPic+RobotObject,X:BNE found
+    STA walking:STA steps
+    INX
+    JSR cell_of                         ; (X: the object it was)
+    LDA #0:STA Cells,Y                  ; it's dead: so's its mark, or that of any robot there now
+    CPX robots:BCC lookloop
+    LDX #0                              ; round to the first, dead or not
+.found
+    STX walker
+    LDA walking:BNE step
+    LDA walktime:BEQ choose
+    DEC walktime
+    RTS
+
+.step
+    INX
+    LDA steps:BEQ arrives
+    DEC steps
+    LDA walkway
+    LSR A:BCC @+
+    DEC ObjY,X:DEC ObjY,X
+.@
+    LSR A:BCC @+
+    INC ObjY,X:INC ObjY,X
+.@
+    LSR A:BCC @+
+    DEC ObjX,X
+.@
+    LSR A:BCC @+
+    INC ObjX,X
+.@
+    RTS
+.arrives
+    JSR cell_of
+    LDA #RobotCell:STA Cells,Y
+    LDA #0:STA walking
+    CPX robots:BCC @+                   ; (X: the next, from 0)
+    LDX #0
+.@
+    STX walker
+    RTS
+
+.choose
+    LDY level:LDA LevelMovedelay,Y:STA walktime
+    LDA #1:STA walking
+    LDA #8:STA steps
+    INX
+    JSR way_to_player:STA walkway
+    JSR cell_of:STA here
+    LDX walkway
+    CLC:ADC Beside,X:TAY
+    LDA Cells,Y:STA across              ; what's there
+    LDA walkway:AND #Up+Down:BEQ straight
+    TAX:STX free
+    LDA here:CLC:ADC Beside,X:TAY
+    LDA Cells,Y:BEQ @+
+    LDA #0:STA free
+.@
+    LDA walkway:AND #Left+Right:BEQ straight
+    TAX                                 ; both: it needs those two cells clear as well
+    LDA here:CLC:ADC Beside,X:TAY
+    LDA Cells,Y:BNE goes
+    LDA free:BEQ sideways
+    LDA across:BNE @+
+    TXA:ORA free:STA free
+    BNE goes                            ; (always)
+    ZA_UNREACHABLE
+.@
+    JSR random:LSR A:BCS goes           ; either way's clear, but not both: one of them
+.sideways
+    STX free
+.goes
+    LDA free:STA walkway
+    JMP leaves
+
+.straight
+    LDA across:BEQ leaves
+    LDA #0:STA walkway                  ; it waits where it is, and is still marked
+    RTS
+
+.leaves
+    LDX here:LDA #0:STA Cells,X
+    LDX walker
+    LDA Stun,X:BEQ @+
+    LDA #0:STA walkway
+    RTS
+.@
+    LDA ObjPic+RobotObject,X:BEQ @+
+    LDA #WalkPic:STA ObjPic+RobotObject,X
+.@
+    RTS
+
+.Beside                                 ; by way: the cell that way
+    EQUB 0, LO(-MapColumns), MapColumns, 0, LO(-1), LO(-MapColumns-1), MapColumns-1, 0, 1, LO(-MapColumns+1), MapColumns+1
+}
+
+\\ The way from a robot to the player, by the cells they're in, the player's by its middle.
+\\
+\\ Inputs:
+\\     X: the object
+\\
+\\ Outputs:
+\\     A: the way, or 0 if it's the same cell
+\\     X: preserved
+
+.way_to_player
+{
+    ZA_AUTO1 way, cell                  ; local
+    LDA #0:STA way
+    LDA ObjX,X:LSR A:LSR A:LSR A:STA cell
+    LDA ObjX:CLC:ADC #4:LSR A:LSR A:LSR A
+    CMP cell:BEQ acrossdone
+    LDY #Left:BCC @+
+    LDY #Right
+.@
+    STY way
+.acrossdone
+    LDA ObjY,X:LSR A:LSR A:LSR A:LSR A:STA cell
+    LDA ObjY:CLC:ADC #8:LSR A:LSR A:LSR A:LSR A
+    CMP cell:BEQ found
+    LDA #Up:BCC @+
+    LDA #Down
+.@
+    ORA way:STA way
+.found
+    LDA way
+    RTS
+}
+
+\\ The robots that are waiting have the same picture, bar any that are stunned: they keep what they had.
+
+.idle_robots
+{
+    LDX robots
+.loop
+    LDA ObjPic+RobotObject-1,X:BEQ next
+    LDA Stun-1,X:BNE next
+    LDA walking:BEQ waits
+    DEX:CPX walker:BEQ is
+    INX
+.waits
+    LDA idleframe:CLC:ADC #IdlePic:STA ObjPic+RobotObject-1,X
+.next
+    DEX:BNE loop
+    BEQ done                            ; (always)
+    ZA_UNREACHABLE
+.is
+    CPX #0:BNE loop
+.done
+    DEC idletime:BNE @+
+    LDA #4:STA idletime
+    LDX idleframe:INX:STX idleframe
+    TXA:CLC:ADC #IdlePic-1:CMP lastidle:BNE @+
+    LDA #0:STA idleframe
+.@
+    RTS
+}
+
+\\ Move each shot 2 pixels each way it's going, and see what it's hit. All three tests are made even if the first took it.
+
+.move_shots
+{
+    LDX #0
+.shotloop
+    LDA ShotOn,X:BNE on
+.next
+    INX:CPX #Shots:BNE shotloop
+    RTS
+
+.on
+    LSR A:BCC @+
+    DEC ShotY,X:DEC ShotY,X
+.@
+    LSR A:BCC @+
+    INC ShotY,X:INC ShotY,X
+.@
+    LSR A:BCC @+
+    DEC ShotX,X
+.@
+    LSR A:BCC @+
+    INC ShotX,X
+.@
+
+    \\ a robot? 1 to 15 pixels across it, and 1 to 15 down
+
+    LDY #RobotObject
+.robotloop
+    LDA ShotX,X:SEC:SBC ObjX,Y:CMP #8:BCS nextrobot
+    ORA ShotOdd,X:BEQ nextrobot
+    LDA ShotY,X:CLC:SBC ObjY,Y:CMP #15:BCS nextrobot
+    LDA ObjPic,Y:BEQ nextrobot
+    JMP robot
+.nextrobot
+    INY:CPY #RobotObject+MaxRobots:BNE robotloop
+.robotdone
+
+    \\ the player, by a robot's?
+
+    LDA ShotOwner,X:BEQ playerdone
+    LDA ShotOdd,X:CMP odd               ; C clear: it borrows
+    LDA ShotX,X:SBC ObjX:CMP #8:BCS playerdone
+    TAY:BNE @+
+    LDA ShotOdd,X:EOR odd:BEQ playerdone
+.@
+    LDA ShotY,X:CLC:SBC ObjY:CMP #15:BCS playerdone
+    LDA #0:STA ShotOn,X
+    JSR uncount
+    LDA #1:STA dying
+    LDA #SoundDie:JSR play
+.playerdone
+
+    \\ a wall?
+
+    LDA ShotX,X:LSR A:LSR A:LSR A:STA cell
+    LDA ShotY,X:LSR A:LSR A:LSR A:LSR A:TAY
+    LDA MapRow,Y:CLC:ADC cell:STA cell:TAY
+    LDA Cells,Y:BEQ flies
+    CMP #RobotCell:BEQ flies
+    LDY #0:STY hit
+    CMP #GeneratorCell:BNE @+
+    INC hit
+.@
+    TYA:STA ShotOn,X
+    LDA ShotOwner,X:BNE flies
+    STA firing
+    LDY #OverGenerator+OverOpen:LDA #SoundHit:JSR play_unless
+    LDA hit:BEQ nextshot
+    JSR hit_generator
+.nextshot
+    JMP next
+.flies
+    JSR uncount                         ; a fault: it should only be for a robot's shot that's gone
+    JMP next
+
+.robot
+    LDA #0:STA ShotOn,X
+    LDA ShotOwner,X:BEQ hurt
+    JSR uncount                         ; robots' shots do nothing to robots
+    JMP robotdone
+.hurt
+    STA firing
+    STY object
+    LDY #OverGenerator+OverOpen:LDA #SoundHit:JSR play_unless
+    LDY object
+    LDA generatorsleft:BEQ harmed
+    LDA #StunTime:STA Stun-RobotObject,Y ; while there's a generator, it's only stunned
+    BNE robothit                        ; (always)
+    ZA_UNREACHABLE
+.harmed
+    LDA #2:JSR add_score
+    LDY object
+    LDA RobotHits-RobotObject,Y:SEC:SBC #1:STA RobotHits-RobotObject,Y
+    BNE robothit
+    LDA #20:JSR add_score
+    LDY object
+    JSR explode
+    DEC robotsleft
+    LDY #OverGenerator:LDA #SoundRobot:JSR play_unless
+.robothit
+    JMP robotdone
+
+.uncount
+    LDA inflight:BNE @+
+    DEC inflight+1
+.@
+    DEC inflight
+    RTS
+
+    ZA_AUTO1 cell, hit, object          ; local
+
+\\ The generators in the shot's cell: one that's not there still counts if that's where it was.
+
+.hit_generator
+    STX shot
+    LDX #GeneratorObject
+.generatorloop
+    JSR cell_of
+    CMP cell:BNE nextgenerator
+    LDA #10:JSR add_score
+    DEC GeneratorHits-GeneratorObject,X:BNE nextgenerator
+    LDA #100:JSR add_score
+    DEC generatorsleft
+    TXA:TAY
+    JSR explode
+    LDA #SoundGenerator:JSR play
+    JMP hitdone
+.nextgenerator
+    INX:CPX #GeneratorObject+MaxGenerators:BNE generatorloop
+.hitdone
+    LDX shot
+    RTS
+
+    ZA_AUTO1 shot                       ; local
+}
+
+\\ An object goes, with an explosion where it was, and its cell's clear.
+\\
+\\ Inputs:
+\\     Y: the object
+\\
+\\ Outputs:
+\\     X: preserved
+
+.explode
+{
+    LDA ObjX,Y:STA ObjX+ExplosionObject
+    LDA ObjY,Y:STA ObjY+ExplosionObject
+    LDA #ExplosionPic:STA ObjPic+ExplosionObject
+    LDA #0:STA ObjPic,Y:STA bangframe
+    LDA #2:STA bangtime
+    TXA:PHA
+    TYA:TAX
+    JSR cell_of
+    LDA #0:STA Cells,Y
+    PLA:TAX
+    RTS
+}
+
+\\ One robot at a time fires at the player, if it's there and it isn't stunned. There are 9 turns, however many robots.
+
+.robots_fire
+{
+    LDA shoottime:BEQ @+
+    DEC shoottime
+.no
+    RTS
+.@
+    LDY level:LDA LevelShotdelay,Y:STA shoottime
+    LDX shooter
+    LDY shooter:INY:CPY #9:BNE @+
+    LDY #0
+.@
+    STY shooter
+    CPX #MaxRobots:BCS no
+    LDA Stun,X:BNE no
+    LDA ObjPic+RobotObject,X:BEQ no
+    INX
+    JSR way_to_player:STA facingway
+    LDY #4:LSR A:LSR A:LSR A:BCC @+     ; from its middle, or a pixel clear of it
+    LDY #LO(-1)
+.@
+    LSR A:BCC @+
+    LDY #8
+.@
+    TYA:CLC:ADC ObjX,X:STA newx
+    CPY #4:BEQ @+
+    LDY #1
+    BNE odddone                         ; (always)
+    ZA_UNREACHABLE
+.@
+    LDY #0
+.odddone
+    STY newodd
+    LDY #8:LDA facingway:LSR A:BCC @+
+    LDY #LO(-1)
+.@
+    LSR A:BCC @+
+    LDY #17
+.@
+    TYA:CLC:ADC ObjY,X:STA newy
+    LDX facingway
+    LDA #1:JSR spawn
+    LDY #OverGenerator+OverFire+OverRobot:LDA #SoundRobotFire
+    LDX kind:CPX #6:BNE @+
+    LDA #SoundBonus                     ; the last kind's is another
+.@
+    JMP play_unless
+
+    ZA_AUTO1 facingway                  ; local
+}
+
+\\ Start a shot, in the first slot that's free.
+\\
+\\ The ST means to have 6 of the robots' at most. But it counts one off for every pass that any shot's in the air, so the
+\\ count's 6 only by chance, about once in 65,536: then the shot's lost.
+\\
+\\ Inputs:
+\\     A: whose, 0 the player's
+\\     X: its way
+\\     newx, newodd, newy
+\\
+\\ Outputs:
+\\     none
+
+.spawn
+{
+    ZA_AUTO1 owner, way                 ; local
+    STA owner:STX way
+    LDX #0
+.slotloop
+    LDA ShotOn,X:BEQ free
+    INX:CPX #Shots:BNE slotloop
+    RTS
+.free
+    LDA ShotOwner,X:BEQ uncounted       ; the last there was the player's
+    LDA inflight:CMP #6:BNE @+
+    LDA inflight+1:BEQ lost
+.@
+    INC inflight:BNE uncounted
+    INC inflight+1
+.uncounted
+    LDA owner:STA ShotOwner,X
+    LDA way:ORA #&80:STA ShotOn,X       ; it can have no way at all, from a robot that's on the player
+    LDA newx:STA ShotX,X
+    LDA newodd:STA ShotOdd,X
+    LDA newy:STA ShotY,X
+.lost
+    RTS
+}
+ZA_AUTO1 newx, newodd, newy
+
+\\ The player's out: a point for every 8 passes left, a frame each.
+
+.bonus
+{
+    LDA time:AND #&F0:STA time
+    LDA #SoundCount:JSR play
+.loop
+    LDA time:ORA time+1:BEQ over
+    LDA time:SEC:SBC #8:STA time
+    BCS @+
+    DEC time+1
+.@
+    LDA #1:JSR add_score
+    JSR next_frame
+.counted
+    JSR show_status
+    JMP loop
+.over
+    LDA #SoundBonus:JMP play
+}
+
+\\ Start the level: draw it, and put everything on it.
+\\
+\\ Inputs:
+\\     level
+\\
+\\ Outputs:
+\\     none
+
+.start_level
+{
+    ZA_AUTO1 count, mark, column, row   ; local
+
+    LDA ObjPic+ExplosionObject:PHA      ; one that was going carries on, as the ST's does
+    JSR show_level
+    PLA:STA ObjPic+ExplosionObject
+
+    LDX #MapColumns*MapRows
+.cellloop
+    LDA Map-1,X:CMP #Floors
+    LDA #0:ROL A:STA Cells-1,X
+    DEX:BNE cellloop
+
+    LDA #0
+    STA dying:STA dietime:STA dieframe:STA finished:STA opened:STA opening:STA firing
+    STA walker:STA steps:STA idleframe
+    LDX #Shots-1
+.shotloop
+    STA ShotOwner,X
+    DEX:BPL shotloop
+    LDA #2:STA idletime
+    LDA #150:STA walktime:STA shoottime
+    LDA #LO(LevelTime):STA time:LDA #HI(LevelTime):STA time+1
+
+    LDY level
+    LDA LevelExit1,Y:STA exit1:LDA LevelExit2,Y:STA exit2
+    LDA LevelHits,Y
+    LDX #MaxRobots-1
+.hitsloop
+    STA RobotHits,X
+    DEX:BPL hitsloop
+    LDA LevelGeneratorhits,Y
+    STA GeneratorHits:STA GeneratorHits+1:STA GeneratorHits+2
+
+    LDA #GeneratorCell:STA mark
+    LDA LevelGenerators,Y:STA generatorsleft:STA count
+    LDX #GeneratorObject
+.generatorloop
+    JSR place
+    LDA #GeneratorPic:STA ObjPic,X
+    INX:DEC count:BNE generatorloop
+
+    LDA #RobotCell:STA mark
+    LDY level:LDA LevelRobots,Y:STA robots:STA robotsleft:STA count
+    LDX #RobotObject
+.robotloop
+    JSR place
+    LDA #WalkPic:STA ObjPic,X
+    INX:DEC count:BNE robotloop
+
+    LDY level
+    LDA StartColumn,Y:ASL A:ASL A:ASL A:STA ObjX
+    LDA StartRow,Y:ASL A:ASL A:ASL A:ASL A:STA ObjY
+    LDA #0:STA odd
+    LDX StartWay,Y:LDA Ways,X:STA facing
+    JSR pose
+    LDA #0:JSR add_score                ; (with the cheat on, it goes)
+    JMP show_status
+
+.place                                  ; object X on a cell that's clear: across 2 to 17, down 2 to 9
+    JSR random:AND #15:CLC:ADC #2:STA column
+    JSR random:AND #7:CLC:ADC #2:STA row
+    TAY
+    LDA MapRow,Y:CLC:ADC column:TAY
+    LDA Cells,Y:BNE place
+    LDA mark:STA Cells,Y
+    LDA row:ASL A:ASL A:ASL A:ASL A:STA ObjY,X
+    LDA column:ASL A:ASL A:ASL A:STA ObjX,X
+    RTS
+
+.Ways
+    EQUB Up, Down, Left, Right
+}
+
+\\ A new game: 5 lives, the last with 0 left to come.
+
+.new_game
+{
+    LDA #0:STA level:STA score:STA score+1
+    LDA #4:STA lives
+    RTS
+}
+
+\\ The level's done.
+
+.next_level
+{
+    LDX level:INX:CPX #Levels:BNE @+
+    LDX #0
+.@
+    STX level
+    LDA kind:CMP #6:BNE @+              ; a life for each 7th
+    LDA lives:CMP #9:BEQ @+
+    INC lives
+.@
+    RTS
+}

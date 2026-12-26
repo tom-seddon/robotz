@@ -1,13 +1,14 @@
-\\ boot.6502 - !BOOT: find a bank of sideways RAM, fill it, and run the game. The OS is alive throughout.
+\\ boot.6502 - !BOOT: find two banks of sideways RAM, fill them, and run the game. The OS is alive throughout.
 
-BankImage = &3000                       ; where BANK loads
+BankImage = &3000                       ; where each bank's file loads
 
 SECTION Boot, org = &1900, load = &FFFF1900, exec = &FFFF1900, filename = "!BOOT", guard = BankImage
 
-bank = &70                              ; the bank, for the game's loader
+banks = &100                            ; the art's bank and the code's, for the game's loader
 from = &72
 to = &74
 was = &76                               ; two bytes of the bank's own
+found = &78                             ; how many there are so far
 
 .boot
 {
@@ -17,31 +18,38 @@ was = &76                               ; two bytes of the bank's own
     \\ sideways RAM: two bytes inverted, so what an empty socket leaves on the bus can't pass for both
 
     LDA &F4:PHA
-    LDX #15
+    LDX #15:LDA #0:STA found
 .bankloop
     STX &F4:STX &FE30
     LDA &8008:STA was:EOR #&FF:STA &8008
     LDA &8009:STA was+1:EOR #&FF:STA &8009
     LDA was:EOR #&FF:CMP &8008:BNE next
-    LDA was+1:EOR #&FF:CMP &8009:BEQ found
+    LDA was+1:EOR #&FF:CMP &8009:BEQ ram
 .next
     DEX:BPL bankloop
     PLA:STA &F4:STA &FE30
     BRK
     EQUB 0
-    EQUS "Robotz needs 16K of sideways RAM", 0
+    EQUS "Robotz needs 32K of sideways RAM", 0
 
-.found
+.ram
     LDA was:STA &8008:LDA was+1:STA &8009
-    STX bank
+    TXA:LDY found:STA banks,Y
+    INC found:LDA found:CMP #2:BNE next
     PLA:STA &F4:STA &FE30
-    LDX #LO(LoadBank):LDY #HI(LoadBank):JSR &FFF7
 
+    LDX #LO(LoadArt):LDY #HI(LoadArt):JSR &FFF7
+    LDX banks:JSR fill
+    LDX #LO(LoadCode):LDY #HI(LoadCode):JSR &FFF7
+    LDX banks+1:JSR fill
+    LDX #LO(RunGame):LDY #HI(RunGame):JMP &FFF7
+
+.fill                                   ; bank X, with what's been loaded
     LDA #LO(BankImage):STA from:STA to
     LDA #HI(BankImage):STA from+1
     LDA #&80:STA to+1
     LDA &F4:PHA
-    LDA bank:STA &F4:STA &FE30
+    STX &F4:STX &FE30
     LDY #0
 .copyloop
     LDA (from),Y:STA (to),Y
@@ -49,11 +57,12 @@ was = &76                               ; two bytes of the bank's own
     INC from+1:INC to+1
     BIT to+1:BVC copyloop               ; until &C000
     PLA:STA &F4:STA &FE30
+    RTS
 
-    LDX #LO(RunGame):LDY #HI(RunGame):JMP &FFF7
-
-.LoadBank
-    EQUS "LOAD BANK", 13
+.LoadArt
+    EQUS "LOAD ART", 13
+.LoadCode
+    EQUS "LOAD CODE", 13
 .RunGame
     EQUS "RUN ROBOTZ", 13
 }

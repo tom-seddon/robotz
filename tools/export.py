@@ -142,6 +142,14 @@ def check_shifts(original):
             same(first + i // 4 * 0x400, 0, first + i * 0x100, i % 4 * 4)
 
 
+def digit(original, font, n):
+    """A digit in the status bar's last row: the ST puts the first font a line higher, but its top line's clear."""
+    art = original.picture(stgfx.StatusDigits + font * 0x280 + n * 64, 16, 8)
+    row = np.zeros((8, 16), np.uint8)
+    row[2:] = art[1:7] if font == 0 else art[:6]
+    return mode1(palettes.dither(row, palettes.StatusInks)).T.tobytes()
+
+
 def equs(name, values, word='EQUB'):
     values = [str(int(v)) for v in values]
     lines = [f'    {word} ' + ', '.join(values[i:i + 20]) for i in range(0, len(values), 20)]
@@ -157,7 +165,9 @@ def main():
     number = {tile: i for i, tile in enumerate(order)}
 
     tiles = b''.join(cell_layout(palettes.background(original.tile(t), Chosen.level)) for t in order)
+    tiles += bytes(64)                                      # and an exit, once it's open
     (where / 'tiles.bin').write_bytes(tiles)
+    (where / 'digits.bin').write_bytes(b''.join(digit(original, font, n) for font in range(3) for n in range(10)))
     status = palettes.dither(original.picture(stgfx.StatusBar, 320, 8), palettes.StatusInks)
     (where / 'status.bin').write_bytes(pack(packer, mode1(status).T.tobytes()))
 
@@ -201,7 +211,7 @@ def main():
     isrobot = '{' + ', '.join(str(int(p in robot_offsets)) for p in range(1, Pics)) + '}'
     constants = [f'{k} = {v}' for k, v in dict(
         Levels=stgfx.Levels, Floors=sum(t in Walkable for t in order), PlayerPicsEnd=ExplosionPic,
-        ExplosionPic=ExplosionPic, WalkPic=WalkPic, IdlePic=IdlePic, GeneratorPic=GeneratorPic, Pics=Pics,
+        BlankTile=len(order), ExplosionPic=ExplosionPic, WalkPic=WalkPic, IdlePic=IdlePic, GeneratorPic=GeneratorPic, Pics=Pics,
         SpriteBytes=len(art_bytes), RobotBytes=robot_bytes, StepBytes=StepBytes, RobotSteps=RobotSteps).items()]
     (where / 'constants.6502').write_text('\n'.join(
         ['\\\\ Made by tools/export.py.', '', *constants, f'PicOffset = {fixed}', f'RobotOffset = {robot}',
@@ -209,13 +219,20 @@ def main():
     lines = ['\\\\ Made by tools/export.py: the tables, in the bank.', '']
     lines += equs('PicCols', [0] + columns)
     lines += equs('MapStart', starts(maps), 'EQUW') + equs('RobotStart', starts(robots), 'EQUW')
-    for name in ('robots', 'type', 'movedelay', 'shotdelay', 'hits', 'generators', 'generatorhits'):
-        lines += equs('Level' + name.capitalize(), [f[name] for f in facts])
+    lines += equs('LevelType', [f['type'] for f in facts])
     lines += equs('IdleFrames', stgfx.RobotIdles)
     lines += equs('GeneratorSteps', b''.join(step_list(original, p, p + 1, 0) for p in range(GeneratorPic, Pics - 1)))
+    (where / 'tables.6502').write_text('\n'.join(lines) + '\n')
+    lines = ['\\\\ Made by tools/export.py: the rules\' tables, in the code\'s bank.', '']
+    for name in ('robots', 'movedelay', 'shotdelay', 'hits', 'generators', 'generatorhits'):
+        lines += equs('Level' + name.capitalize(), [f[name] for f in facts])
     for i, name in enumerate(('StartColumn', 'StartRow', 'StartWay')):
         lines += equs(name, [original.word(stgfx.PlayerStarts + l * 6 + 2 * i) for l in range(stgfx.Levels)])
-    (where / 'tables.6502').write_text('\n'.join(lines) + '\n')
+    for i in range(2):
+        at = [stgfx.Exits + l * 8 + 4 * i for l in range(stgfx.Levels)]
+        lines += equs(f'LevelExit{i + 1}', [original.word(a) + 20 * original.word(a + 2) for a in at])
+    lines += equs('SoundLength', stgfx.SoundLengths)
+    (where / 'ruletables.6502').write_text('\n'.join(lines) + '\n')
     print(f'tiles {len(tiles)}, sprites {len(art_bytes)} and masks, maps {sum(map(len, maps))} packed, '
           f'robots {sum(map(len, robots))} packed, {robot_bytes} each unpacked')
 

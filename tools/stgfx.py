@@ -23,6 +23,10 @@ Explosion, Explosions = 0x232B6, 4   # 4 frames each, 4 pixels apart
 Shot = 0x242B6                       # 8 frames of 2 lines, 2 pixels apart
 Generator, Generators = 0x243B6, 6
 StatusBar = 0x26CF6
+StatusDigits = 0x26576               # 3 fonts of 10, 16 x 8
+Exits = 0x15E62                      # 4 words a level: column and row, twice
+SoundBytes = (2259, 1126, 1051, 8417, 3189, 1816, 1180, 3325, 1241, 5336)   # from &36E76, 4,800 a second
+SoundLengths = [-(-n * 50 // 4800) for n in SoundBytes]     # in passes
 TitlePalette, FieldPalette, StatusPalette = 0x13016, 0x13036, 0x13056
 
 

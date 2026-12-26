@@ -1,0 +1,62 @@
+\\ sound.6502 - the sound effects: numbers as the ST's.
+
+SoundBonus = 0                          ; the end of the bonus; and the last kind of robot fires
+SoundCount = 1                          ; the bonus: until another
+SoundHit = 2                            ; the player's shot has hit something
+SoundGenerator = 3                      ; a generator's gone
+SoundFire = 4
+SoundRobotFire = 5
+SoundDie = 6
+SoundRobot = 7                          ; a robot's gone
+SoundOpen = 9                           ; the exit's open
+
+ZA_AUTO1 sound                          ; the last there was
+ZA_AUTO1 sounding                       ; passes left of it
+
+OverGenerator = 1                       ; what play_unless isn't to interrupt
+OverFire = 2
+OverRobot = 4
+OverOpen = 8
+
+\\ Start a sound, unless one of some others is still going.
+\\
+\\ Inputs:
+\\     A: the sound
+\\     Y: Over..., added up
+\\
+\\ Outputs:
+\\     X: preserved
+
+.play_unless
+{
+    ZA_AUTO1 new, over                  ; local
+    STY over
+    LDY sounding:BEQ play
+    STA new
+    LDY sound:LDA Bits,Y:AND over:BNE no
+    LDA new
+    JMP play
+.no
+    RTS
+
+.Bits
+    EQUB 0, 0, 0, OverGenerator, OverFire, 0, 0, OverRobot, 0, OverOpen
+}
+
+.play
+{
+    STA sound
+    TAY
+    LDA SoundLength,Y:STA sounding
+    RTS
+}
+
+\\ Once a pass.
+
+.sound_pass
+{
+    LDA sounding:BEQ @+
+    DEC sounding
+.@
+    RTS
+}

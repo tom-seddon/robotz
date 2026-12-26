@@ -1,0 +1,90 @@
+\\ status.6502 - the numbers in the status bar. A digit's drawn when it changes, well after the beam's gone by.
+
+StatusDigits = 12                       ; score 5, lives 1, level 2, time 4
+
+SECTION Vars2
+.StatusShown                            ; what each is on the screen, or &FF
+    SKIP StatusDigits
+ENDSECTION
+
+\\ Show them all.
+
+.show_status
+{
+    LDX #0:LDY #0
+    LDA score:STA number:LDA score+1:STA number+1
+    JSR show_number
+    LDY #4:LDA lives:JSR small
+    LDY #3:LDA level:CLC:ADC #1:JSR small
+    LDY #1
+    LDA time:STA number:LDA time+1:STA number+1
+    JMP show_number
+.small
+    STA number:LDA #0:STA number+1
+    JMP show_number
+}
+
+\\ Show a number.
+\\
+\\ Inputs:
+\\     number: corrupted
+\\     X: where its first digit is in StatusShown
+\\     Y: that digit's place, 0 for 10,000 to 4 for 1
+\\
+\\ Outputs:
+\\     X: one past its last digit
+
+ZA_AUTO2 number
+
+.show_number
+{
+    ZA_AUTO1 place, digit               ; local
+    ZA_AUTO2 art, screen
+
+    STY place
+.digitloop
+    LDY place
+    LDA #0:STA digit
+.takeloop
+    LDA number:CMP PowerLo,Y
+    LDA number+1:SBC PowerHi,Y:BCC taken
+    STA number+1
+    LDA number:SBC PowerLo,Y:STA number ; (C set)
+    INC digit
+    BNE takeloop                        ; (always)
+    ZA_UNREACHABLE
+.taken
+    LDA digit:CMP StatusShown,X:BEQ same
+    STA StatusShown,X
+    CLC:ADC DigitsAt,X                  ; 32 bytes each
+    LSR A:ROR art:LSR A:ROR art:LSR A:ROR art
+    CLC:ADC #HI(StatusArt):STA art+1
+    LDA art:AND #&E0:STA art
+    LDA ColumnLo,X:STA screen:LDA ColumnHi,X:STA screen+1
+    LDY #31
+.byteloop
+    LDA (art),Y:STA (screen),Y
+    DEY
+    LDA (art),Y:STA (screen),Y
+    DEY:BPL byteloop
+.same
+    INX
+    INC place:LDA place:CMP #5:BNE digitloop
+    RTS
+
+.PowerLo
+    EQUB LO({10000, 1000, 100, 10, 1})
+.PowerHi
+    EQUB HI({10000, 1000, 100, 10, 1})
+.DigitsAt                               ; the ST has three fonts
+    EQUB 0, 0, 0, 0, 0, 0, 10, 10, 20, 20, 20, 20
+.ColumnLo
+    EQUB LO(ScreenBase + 24*RowBytes + StatusColumns*32)
+.ColumnHi
+    EQUB HI(ScreenBase + 24*RowBytes + StatusColumns*32)
+}
+StatusColumns = {15, 16, 17, 18, 19, 2, 5, 6, 9, 10, 11, 12} ; of 16 pixels
+
+ALIGN 256
+.StatusArt
+    INCBIN "../build/game/digits.bin"

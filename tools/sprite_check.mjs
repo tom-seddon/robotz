@@ -10,7 +10,7 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { boot, Version } from "./jsbeeb.mjs";
+import { boot, symbols, Version } from "./jsbeeb.mjs";
 
 const Dir = process.env.SCENES || "build/game", Disc = process.env.DISC || "build/robotz.ssd";
 const ScreenBase = 0x4180, FieldBytes = 24 * 640, Levels = 42, Frame = 312 * 128;
@@ -44,15 +44,6 @@ function restart({ passes }, i) {
     return i <= 0 || passes[i][0].filter((o, n) => n && moved(o, passes[i - 1][0][n])).length >= 3;
 }
 
-function symbols() {
-    const found = {};
-    for (const assembly of JSON.parse(readFileSync(process.env.SYMBOLS || "build/robotz.json")).assemblies)
-        for (const section of assembly.sections)
-            for (const kind of ["labels", "za_autos"])
-                for (const [name, { value }] of Object.entries(section[kind] ?? {})) found[name] = value;
-    return found;
-}
-
 function displayWrong(fb32, want) {
     let wrong = 0;
     for (let y = 0; y < 192; y++)
@@ -65,7 +56,7 @@ function displayWrong(fb32, want) {
 }
 
 async function part(model, share) {
-    const s = await boot(model, Disc), at = symbols(), cpu = s.processor;
+    const s = await boot(model, Disc), at = symbols(process.env.SYMBOLS || "build/robotz.json"), cpu = s.processor;
     const peek = (address) => cpu.peekmem(address), poke = (address, values) => s.writeMemory(address, values);
     const now = () => cpu.cycleSeconds * 2000000 + cpu.currentCycles;
     const result = { model, levels: 0, levelFaults: [], scenes: [] };

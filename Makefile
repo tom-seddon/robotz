@@ -3,6 +3,7 @@
 #   make             the game so far, build/robotz.ssd, and the palette viewer, build/viewer.ssd
 #   make tools       everything the build and the checks run: Baron, Hatari, the Python packages, jsbeeb
 #   make check       every check: check-st (the original, in Hatari) and check-beeb (the discs, in jsbeeb)
+#   make allrules    all 126 of the ST's games compared with ours, where check has 42: for work on the rules
 #   make busiest     120 made-up scenes with all there can be at once: longer than check's 3, for work on the sprites
 #   make clean       remove build/ but Baron and Hatari; make distclean removes those, .venv and node_modules too
 #
@@ -21,7 +22,7 @@ VENV = .venv/installed
 NPM = node_modules/installed
 IMAGE = build/st/image.bin
 
-.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites busiest clean distclean always
+.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules allrules busiest clean distclean always
 .DELETE_ON_ERROR:
 
 all: build/robotz.ssd viewer
@@ -84,7 +85,7 @@ $(GAME)/constants.6502: tools/export.py tools/stgfx.py tools/palettes.py $(IMAGE
 	$(PY) tools/export.py build/zx02 $(GAME)
 build/robotz.ssd: $(wildcard src/*.6502) $(GAME)/constants.6502 $(BARON)
 	$(BARON) -v --opt 2 --title ROBOTZ --symbols build/robotz.json -o $@ src/boot.6502 src/robotz.6502 > build/robotz.lst
-	@grep -a '^Bank:' build/robotz.lst
+	@grep -a '^Art:' build/robotz.lst
 
 # The palette options (docs/proposal.md): a disc to see them on a BBC, and pictures of them
 
@@ -113,14 +114,23 @@ speed: $(IMAGE) $(HATARI) | $(VENV)
 check: check-st check-beeb
 check-st: $(IMAGE) $(HATARI) | $(VENV)
 	$(PY) tools/st_check.py
-check-beeb: check-viewer check-sprites
+check-beeb: check-viewer check-sprites check-rules
 check-viewer: build/viewer.ssd | $(NPM)
 	node tools/viewer_check.mjs
 check-sprites: build/robotz.ssd $(GAME)/scenes.json | $(NPM)
 	node tools/sprite_check.mjs
+check-rules: build/robotz.ssd $(GAME)/rules.json | $(NPM)
+	node tools/rules_check.mjs
+allrules: build/robotz.ssd $(GAME)/rules.json $(HATARI) | $(NPM)
+	ALL=1 node tools/rules_check.mjs
+	$(PY) tools/st_rules.py HATARI
 busiest: build/robotz.ssd $(GAME)/constants.6502 tools/scenes.py | $(NPM)
 	$(PY) tools/scenes.py BUSIEST build/busiest 120 > /dev/null
 	SCENES=build/busiest node tools/sprite_check.mjs
+
+# The games it plays, on the ST's own rules
+$(GAME)/rules.json: tools/st_rules.py tools/scenes.py tools/stgfx.py $(GAME)/constants.6502 $(IMAGE) | $(VENV)
+	$(PY) tools/st_rules.py $@
 
 # The scenes it plays: recorded from the ST in Hatari, and made up
 $(GAME)/st.json: tools/scenes.py tools/st.py $(GAME)/constants.6502 $(IMAGE) $(HATARI) | $(VENV)

@@ -8,6 +8,8 @@ what's in the ST's memory, and all 42 levels decode to the picture the ST draws.
 
 **Use TOS 1.04, not EmuTOS**: EmuTOS slows the game (level 28 averaged 34 passes a second there, 50 here).
 
+The rules of play are in `docs/st-rules.md`.
+
 ## How it runs
 
 - 10.8K of hand-written 68000. No operating system but XBIOS for vsync, random numbers and the joystick's packets.

@@ -1,10 +1,10 @@
-\\ robotz.6502 - the game: the bank, then main RAM's code with the loader that places it.
+\\ robotz.6502 - the game: the two banks, then main RAM's code with the loader that places it.
 
 INCLUDE "constants.6502"
 INCLUDE "../build/game/constants.6502"
 INCLUDE "memory.6502"
 
-SECTION Bank, org = &8000, load = &FFFF3000, filename = "BANK", guard = &C000
+SECTION Art, org = &8000, load = &FFFF3000, filename = "ART", guard = &C000
 .Sprites
     INCBIN "../build/game/sprites.bin"
 INCLUDE "../build/game/tables.6502"
@@ -34,6 +34,14 @@ TileCount = (tilesend-Tiles) DIV 64
 SpriteMaskPages = &1C
 ArtAt = WHERE(PicIsRobot, RobotPics + RobotOffset, Sprites + PicOffset)
 
+SECTION Code, org = &8000, load = &FFFF3000, filename = "CODE", guard = &C000
+INCLUDE "rules.6502"
+INCLUDE "status.6502"
+INCLUDE "sound.6502"
+INCLUDE "../build/game/ruletables.6502"
+.codeend
+ENDSECTION
+
 SECTION Robotz, org = LoadAddr, load = &FFFF0000+LoadAddr, exec = &FFFF0000+entry, filename = "ROBOTZ", guard = &7C00 ; loads in MODE 7
 .mainimage
 SECTION MainCode, org = MainCodeOrg
@@ -42,7 +50,7 @@ INCLUDE "irq.6502"
 INCLUDE "sprites.6502"
 INCLUDE "dzx02.6502"
 INCLUDE "level.6502"
-INCLUDE "demo.6502"
+INCLUDE "game.6502"
 .PackedStatus
     INCBIN "../build/game/status.bin"
 .PackedRobots
@@ -57,4 +65,4 @@ INCLUDE "entry.6502"
 .robotzend
 ENDSECTION
 
-PRINT "Bank: ", &C000-tilesend, " bytes free. Main RAM: code to &", ~PackedStatus, ", all to &", ~mainend, ", ", ScreenBase-mainend, " free"
+PRINT "Art: ", &C000-tilesend, " bytes free. Code: ", &C000-codeend, " free. Main RAM: code to &", ~PackedStatus, ", all to &", ~mainend, ", ", ScreenBase-mainend, " free"

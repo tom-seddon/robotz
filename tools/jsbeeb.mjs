@@ -32,3 +32,13 @@ export async function picture(session) {
     const { data, info } = await sharp(await session.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     return { width: info.width, height: info.height, data };
 }
+
+// Every label and zero-page variable in Baron's --symbols file.
+export function symbols(file) {
+    const found = {};
+    for (const assembly of JSON.parse(readFileSync(file)).assemblies)
+        for (const section of assembly.sections)
+            for (const kind of ["labels", "za_autos"])
+                for (const [name, { value }] of Object.entries(section[kind] ?? {})) found[name] = value;
+    return found;
+}

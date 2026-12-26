@@ -6,9 +6,10 @@
 \\   &0300  the game's variables and tables (Vars), the sprites' buffer
 \\   &0800  this level's robots' pictures, and their masks
 \\   &0D00  an RTI, for NMIs
+\\   &0D10  what's in each cell (Cells)
 \\   &0E00  code, then the packed levels and robots
 \\   &4180  the screen
-\\   &8000  the bank: sprites, their masks, tiles, tables
+\\   &8000  the art's bank: sprites, their masks, tiles, tables; or the code's: the rules, status bar, sound, titles
 
 ZA_POOL &00..&FB, &FD..&FF              ; &FC: the MOS's IRQ entry saves A there
 

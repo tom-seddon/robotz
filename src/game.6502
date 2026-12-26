@@ -1,0 +1,117 @@
+\\ game.6502 - the main loop: a pass each field, drawn as soon as the beam's left it, and then the rules for the next.
+
+ZA_AUTO1 artbank, codebank              ; the two banks. The code's is in, but for drawing
+ZA_AUTO1 driven                         ; 1: tools/sprite_check.mjs moves things instead
+ZA_AUTO1 wanted                         ; its level to show, or &FF
+ZA_AUTO1 passes                         ; passes drawn
+ZA_AUTO1 late                           ; and how many ran over their frame
+
+.main
+{
+    LDA codebank:STA &FE30
+    LDA #&FF:STA wanted
+    JSR new_game
+.newlevel
+    JSR start_level
+    LDA #0:STA due
+    JSR next_frame
+    JMP play_pass
+
+.passloop
+    LDA due:BEQ @+
+    INC late                            ; the field's passed: wait for the next, or it would tear
+.@
+    JSR next_frame
+.draw
+    LDA artbank:STA &FE30
+    JSR draw_sprites
+    LDA codebank:STA &FE30
+.passdrawn
+    INC passes
+    LDA driven:BNE drive
+
+.play_pass
+    JSR read_stick
+.stickread                              ; tools/rules_check.mjs puts its own there
+    JSR rules
+.rulesdone
+    LDA finished:BNE levelover
+    LDA dying:CMP #Dead:BEQ died
+    JSR show_status
+    JMP passloop
+
+.levelover
+    JSR next_level
+    JMP newlevel
+
+.died
+    LDX #11                             ; frames
+.waitloop
+    TXA:PHA
+    JSR next_frame
+    PLA:TAX
+    DEX:BNE waitloop
+    LDA cheat:BNE newlevel
+    LDA lives:BEQ gameover
+    DEC lives
+    JMP newlevel
+.gameover
+    JSR new_game
+    JMP newlevel
+
+.drive
+    LDA wanted:CMP #&FF:BEQ passloop
+    STA level
+    LDA #&FF:STA wanted
+    JSR show_level
+    JMP passloop
+}
+
+\\ Wait for the beam to leave the field.
+\\
+\\ Outputs:
+\\     X: preserved
+
+.next_frame
+{
+    LDA #0:STA due
+.waitloop
+    LDA due:BEQ waitloop
+    LDA #0:STA due
+    JMP sound_pass
+}
+
+\\ Is a key down? A: its number. Returns N set if it is.
+
+.key
+{
+    STA &FE4F:LDA &FE4F                 ; system VIA: port A, no handshake
+    RTS
+}
+
+\\ Read the controls. Two opposite ways at once are neither: the ST's joystick can't, and its code would draw rubbish.
+\\
+\\ Outputs:
+\\     stick
+
+.read_stick
+{
+    LDX #4
+.keyloop
+    LDA Keys,X:JSR key                  ; (N: down)
+    ASL A:ROL stick
+    DEX:BPL keyloop
+    LDA stick:AND #31
+    LSR A:TAX                           ; C set: fire
+    LDA Sticks,X
+    BCC @+
+    ORA #Fire
+.@
+    STA stick
+    RTS
+
+.Keys                                   ; RETURN, up, down, left, right
+    EQUB &49, &48, &68, &61, &42        ; RETURN : / Z X
+.Sticks
+    EQUB 0, 1, 2, 0, 4, 5, 6, 4, 8, 9, 10, 8, 0, 1, 2, 0
+}

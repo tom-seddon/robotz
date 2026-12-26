@@ -45,29 +45,31 @@ def record(level, seed, at):
             'passes': [convert(run[f't{i}'], at) for i in range(Passes)]}
 
 
+def picture(address, x):
+    """Our number for the ST's picture at `address`, drawn at x."""
+    if stgfx.Player <= address < stgfx.Robots:
+        pose = (address - stgfx.Player) // 0x800
+        if pose >= export.Upright:
+            pose = export.Upright + 4 * (pose - export.Upright) + (x & 15) // 4
+        return 1 + 2 * pose
+    if stgfx.Robots <= address < stgfx.RobotIdle:
+        return export.WalkPic
+    if stgfx.RobotIdle <= address < stgfx.Explosion:
+        frame, kind = (address - stgfx.RobotIdle) // 0x100, 0
+        while frame >= stgfx.RobotIdles[kind]:
+            frame, kind = frame - stgfx.RobotIdles[kind], kind + 1
+        return export.IdlePic + frame
+    if stgfx.Explosion <= address < stgfx.Shot:
+        return export.ExplosionPic + (address - stgfx.Explosion) // 0x400
+    assert stgfx.Generator <= address < stgfx.Generator + 0x600, hex(address)
+    return export.GeneratorPic + (address - stgfx.Generator) // 0x100
+
+
 def convert(table, at):
     def entry(i):
         e = table[i * Entry:(i + 1) * Entry]
         long, word = (lambda o: int.from_bytes(e[o:o + 4], 'big')), (lambda o: int.from_bytes(e[o:o + 2], 'big'))
         return long(0) - at, word(8), word(10), word(0x16) == 0xFFFF
-
-    def picture(address, x):
-        if stgfx.Player <= address < stgfx.Robots:
-            pose = (address - stgfx.Player) // 0x800
-            if pose >= export.Upright:
-                pose = export.Upright + 4 * (pose - export.Upright) + (x & 15) // 4
-            return 1 + 2 * pose
-        if stgfx.Robots <= address < stgfx.RobotIdle:
-            return export.WalkPic
-        if stgfx.RobotIdle <= address < stgfx.Explosion:
-            frame, kind = (address - stgfx.RobotIdle) // 0x100, 0
-            while frame >= stgfx.RobotIdles[kind]:
-                frame, kind = frame - stgfx.RobotIdles[kind], kind + 1
-            return export.IdlePic + frame
-        if stgfx.Explosion <= address < stgfx.Shot:
-            return export.ExplosionPic + (address - stgfx.Explosion) // 0x400
-        assert stgfx.Generator <= address < stgfx.Generator + 0x600, hex(address)
-        return export.GeneratorPic + (address - stgfx.Generator) // 0x100
 
     def placed(i):
         address, x, y, on = entry(i)

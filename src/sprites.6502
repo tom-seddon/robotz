@@ -65,10 +65,12 @@ SECTION Vars
     SKIP Objects
 .NextPic                                ; by object, the picture it's to have, if there's time
     SKIP Objects
+.VarsEnd
 ALIGN &100
 .Busy                                   ; by tile: pass if there's a mover on it, or 1 less for a shot
     SKIP MapColumns*MapRows
 ALIGN &100
+
 .Buffer                                 ; 6 columns by 4 character rows, as the screen has them
     SKIP BufferRow*4
 ENDSECTION
@@ -118,6 +120,12 @@ ZA_AUTO1 listed                         ; how many are in List
         LDX shotson:BNE offloop
     .alloff
     }
+
+    LDA opening:BEQ @+                  ; the exit's cells are black now
+    DEC opening
+    LDA exit1:JSR draw_opening
+    LDA exit2:JSR draw_opening
+.@
 
     LDX pass:INX:CPX #&FF:BNE @+
     LDX #1
@@ -311,6 +319,30 @@ ZA_AUTO1 listed                         ; how many are in List
     RTS
 
     ZA_AUTO1 sorted                     ; local
+}
+
+\\ Draw a cell that's changed, with whatever's on it.
+\\
+\\ Inputs:
+\\     A: the cell
+\\
+\\ Outputs:
+\\     none
+
+.draw_opening
+{
+    LDY #&FF:STY obj                    ; none in particular
+    INY:STY whole
+    LDX #0
+.rowloop
+    CMP #MapColumns:BCC found
+    SBC #MapColumns:INX
+    BNE rowloop                         ; (always)
+    ZA_UNREACHABLE
+.found
+    ASL A:ASL A:STA col0:ORA #3:STA col1
+    TXA:ASL A:ASL A:ASL A:ASL A:STA y0:ORA #15:STA y1
+    JMP draw_rectangle
 }
 
 \\ Draw an object's new picture, if it can be done before the beam's there, and there's no shot on it.

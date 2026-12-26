@@ -14,4 +14,4 @@ everything in `docs/decisions.md` up to 15, and commits to this branch, `port`, 
 
 What isn't settled is taken, the easiest to undo, and marked TAKEN in `docs/decisions.md`.
 
-**Resume point**: step 1.
+**Resume point**: step 4. Steps 1 to 3 are done: `src/rules.6502`, `make allrules`.
