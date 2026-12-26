@@ -18,14 +18,13 @@ releases, and is only ever fast-forwarded to `main`.
 
 ## What's next
 
-1. **`make -j2 check` on macOS again**: the checks' time limits changed on Linux, in `tools/*.mjs` and `tools/st.py`.
-2. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
-3. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
+1. **A real Model B** (Tom). Look for flicker on busy levels, and at the palette change above the status bar.
+2. **The sounds beside the ST's** (Tom), not yet done: `.venv/bin/python tools/sounds.py build/sounds.wav` has each of the
    ST's and then ours.
-4. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18 and 23). Tom's been told of
+3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18 and 23). Tom's been told of
    them all and hasn't objected.
-5. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
-6. A real release, when Tom asks: the CI part of `docs/building.md` says how.
+4. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
+5. A real release, when Tom asks: the CI part of `docs/building.md` says how.
 
 ## Working with Tom
 
