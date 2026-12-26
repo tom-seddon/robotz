@@ -20,8 +20,10 @@ Orange = np.array([0, 0, 0, 0, 3, 2.5, 1.6, .6, 0, 0, 0, 0, 0, 0, 0, 0])
 Height = 200
 LogoTop, CreditsLines = 32, 150                             # what the credits change
 FootTop = 164
-# The high scores' letters, by line: the best's, then the others'
-Inks = np.array([[Red] * 12, [Blue] + [White] * 10 + [Blue]])
+# The high scores' letters, by line: the best's, then the others'. The lines near the top are as the logo's are; the third
+# one's in the middle stroke of an S or an E, which is lost if it's all one colour
+Striped = np.array([line in (0, 2, 5) for line in range(12)])
+Inks = np.array([np.where(Striped, Red, White), np.where(Striped, Blue, Red)])
 
 
 def blur(values):
