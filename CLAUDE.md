@@ -5,6 +5,7 @@ A port of the freeware Atari ST game in `orig/robotz`. Use the `beeb-baron` skil
 - **Start with `docs/status.md`**: where it stands, what's next, how Tom likes to work, and what's caught us out.
 - **The rest**: `docs/proposal.md` (the plan, and how it works), `docs/decisions.md` (nothing is built on a PROPOSED one until
   Tom agrees it), `docs/st-original.md` (what the original does), `docs/st-rules.md` (its rules), `docs/building.md`.
+- **Don't change `README.md`**: it's for people, and written by one (Tom). If something in it's wrong or out of date, tell Tom.
 - **The original is the specification.** Check against it running (`tools/st.py` plays it in Hatari), on TOS 1.04 only:
   EmuTOS slows it, and once gave us a wrong figure.
 - **Measure, don't recall**, and say what a number was measured on. Mark the rest as estimates.
