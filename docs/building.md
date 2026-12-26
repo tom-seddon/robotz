@@ -2,11 +2,11 @@
 
 ```
 git submodule update --init --recursive
-make                      # build/robotz.ssd, the game so far, and build/viewer.ssd, the palette viewer
+make                      # build/robotz.ssd, the game, and build/viewer.ssd, the palette viewer
 make tools                # Baron, Hatari, the Python packages and jsbeeb: make asks for each as it's needed anyway
-make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 8 seconds
+make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 10 seconds
+make expected             # note what the discs came out as, for another machine to compare
 make allrules             # 126 of the ST's games compared with ours, where check has 42, and 4 with Hatari: 35 seconds
-.venv/bin/python tools/titles.py build/titles.png    # the titles, the ST's beside ours
 make busiest              # 120 more scenes with all there can be at once, for work on the sprites: about 15 seconds
 ```
 
@@ -52,7 +52,48 @@ Hatari is built without its macOS app, which needs a desktop session and so can'
 
 ## Linux
 
-The build is meant for both, and for GitHub's CI in the end. **It hasn't been run on Linux yet.** What's been checked, on
-a Mac: every pinned Python package has x86-64 and ARM Linux wheels for 3.12 and 3.14, the npm lockfile has the Linux
-packages, `tools/hatari.sh` runs under dash, and a fresh copy builds the same disc byte for byte.
-Keep to it: POSIX sh in scripts, no BSD- or GNU-only flags, names in the case they have on disc.
+**It hasn't been run on Linux yet.** What's been checked, on an ARM Mac: every pinned Python package has x86-64 and ARM Linux
+wheels for 3.12 and 3.14; the npm lockfile has the Linux packages; `tools/hatari.sh` runs under dash; every file that's included
+is named in the case it has on disc; the submodules' commits are all public; and a fresh copy builds the same disc byte for
+byte. Baron's own CI builds it on Ubuntu, with clang; ours uses whatever `cc` is.
+
+### The first run
+
+On Ubuntu 24.04 or Debian 13, with Node 24.15 or later from nodesource, nvm or the like (`node --version`):
+
+```
+sudo apt install build-essential cmake ninja-build python3 python3-venv libsdl2-dev zlib1g-dev perl
+git submodule update --init --recursive
+make -j4                                      # the discs: no Hatari or Node needed
+shasum -a 256 -c docs/expected.sha256         # what an ARM Mac made
+make tools
+make -j3 check                                # 37 lines that start "ok", none "WRONG", and it ends without an error
+shasum -a 256 -c docs/expected-checks.sha256  # what the checks were made from
+make allrules busiest
+```
+
+`make -j` mixes the checks' output, so count the lines: `make -j3 check | grep -c '^ok'`. Then try a second `make`, which should
+make nothing but ask Ninja, and a fresh clone.
+
+### If something's different
+
+- **A hash**: `docs/expected.sha256` has every file the disc's made from, so the first that's wrong says which tool to look at;
+  `tools/export.py` makes them all. The likeliest is `sounds.6502`, the only one worked out in floating point. It shouldn't be:
+  its inputs were changed at random by up to a millionth, far more than one processor's rounding differs from another's, and
+  the same 305 frames came out. If that's all that's different, the disc still works, and `make check-sound` should pass.
+- **The hashes are for the commit that last changed those files.** Anything that changes the game changes them: `make expected`
+  notes them again. Both can go once CI compares Linux's with macOS's.
+- **Hatari**: built without a desktop (`SDL_VIDEODRIVER=dummy`), and driven by its debugger's scripts from `tools/st.py`. CMake
+  uses other libraries it finds, such as readline, PNG, PortMidi and udev; none is needed.
+- **Slow or few cores**: most of the jsbeeb runs have 100 seconds, and `make -j3 check` can have 26 going at once. `make
+  check` without `-j` runs one kind at a time, 12 at most.
+- Keep to POSIX sh in scripts, no BSD- or GNU-only flags, and both systems: run the checks on macOS again after a change, or say
+  that it's needed.
+
+### CI, after that
+
+Decision 5 wants it, and nothing's written. What seems right: one workflow, on `ubuntu-24.04` and `macos-latest`, with
+`actions/checkout` and `submodules: recursive`; `actions/setup-python` (3.12 or later) and `actions/setup-node` (24); the packages
+above, or Homebrew's `ninja` and `sdl2`; `make -j3 check`; the disc kept as an artifact; and the two systems' discs compared.
+`build/hatari` is worth caching by its submodule's commit. `orig/` has a TOS ROM image in it, so ask Tom before the
+repository's made public.

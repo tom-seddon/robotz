@@ -1,10 +1,11 @@
 # Robotz for the BBC Micro. docs/building.md says what this needs, on Linux and macOS.
 #
-#   make             the game so far, build/robotz.ssd, and the palette viewer, build/viewer.ssd
+#   make             the game, build/robotz.ssd, and the palette viewer, build/viewer.ssd
 #   make tools       everything the build and the checks run: Baron, Hatari, the Python packages, jsbeeb
 #   make check       every check: check-st (the original, in Hatari) and check-beeb (the discs, in jsbeeb)
 #   make allrules    all 126 of the ST's games compared with ours, where check has 42: for work on the rules
 #   make busiest     120 made-up scenes with all there can be at once: longer than check's 3, for work on the sprites
+#   make expected    note what the discs, and what the checks use, came out as: docs/expected*.sha256
 #   make clean       remove build/ but Baron and Hatari; make distclean removes those, .venv and node_modules too
 #
 # GNU make 3.81 (macOS's own) or later. Settings, on the command line, in the environment, or in local.mk (yours
@@ -22,7 +23,7 @@ VENV = .venv/installed
 NPM = node_modules/installed
 IMAGE = build/st/image.bin
 
-.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front check-sound allrules busiest clean distclean always
+.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front check-sound allrules busiest expected clean distclean always
 .DELETE_ON_ERROR:
 
 all: build/robotz.ssd viewer
@@ -143,6 +144,11 @@ $(GAME)/st.json: tools/scenes.py tools/st.py $(GAME)/constants.6502 $(IMAGE) $(H
 	$(PY) tools/scenes.py ST $(GAME)
 $(GAME)/scenes.json: $(GAME)/st.json
 	$(PY) tools/scenes.py EXPECT $(GAME) > /dev/null
+
+# What came out, to compare on another machine: shasum -a 256 -c docs/expected.sha256
+expected: all $(GAME)/scenes.json $(GAME)/rules.json $(GAME)/front.json
+	shasum -a 256 $(IMAGE) $(GAME)/*.6502 $(GAME)/[!s]*.bin $(GAME)/s[!c]*.bin build/robotz.ssd build/viewer.ssd > docs/expected.sha256
+	shasum -a 256 $(GAME)/*.json $(GAME)/screens.bin > docs/expected-checks.sha256
 
 clean:
 	rm -rf build/st build/game build/busiest build/viewer build/viewer.* build/robotz.*

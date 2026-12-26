@@ -1,5 +1,8 @@
 # The rest of the game: report, 2026-12-26
 
+*As it was when Tom came back. Since then the titles have been redrawn, Q has gone, names are typed, and it's been played on a
+real Master: `docs/status.md`.*
+
 ## Where it ended
 
 The whole game's in, from the title to the high scores, with sound, on a Model B with 32K of sideways RAM. It runs at 50

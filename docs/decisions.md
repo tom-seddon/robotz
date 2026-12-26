@@ -14,9 +14,9 @@ are for Tom to confirm or change. `docs/proposal.md` has the reasons.
 | 7 | 2026-12-26 | AGREED | The whole 320 x 200 picture, MODE 1, one screen, no flicker (Tom) |
 | 8 | 2026-12-26 | AGREED | 50 passes a second, as the ST. **The player and shots always move at 50 Hz.** If the rest can't, tell Tom, then in this order: generators bounce at 25 Hz; robots move at 25 Hz, which may be a step too far (Tom) |
 | 9 | 2026-12-26 | AGREED | Palette option G: the field is black, blue, red and cyan on every level, so generators are always red; the floor keeps its shadows and is a quarter blue. The status bar is black, red, yellow, white (Tom) |
-| 10 | 2026-12-26 | AGREED | The ST's samples become sound chip effects. The first draft is matched to them by pitch and length, for Tom's ears to judge (Tom) |
+| 10 | 2026-12-26 | AGREED | The ST's samples become sound chip effects. The first draft is matched to them by pitch and length, for Tom's ears to judge (Tom). It sounds good on a Master (Tom), not yet compared with the ST's |
 | 11 | 2026-12-26 | AGREED | Keys Z, X, :, / and RETURN, and an analogue joystick (Tom) |
-| 12 | 2026-12-26 | AGREED | The title, credits and high score pictures are in the second bank: nothing's loaded once the game runs. Their colours are a first draft, for Tom to judge (Tom) |
+| 12 | 2026-12-26 | AGREED | The title, credits and high score pictures are in the second bank: nothing's loaded once the game runs. Their colours: 19 (Tom) |
 | 13 | 2026-12-26 | AGREED | What doesn't move may show its next picture a few passes late when a pass is full, so that what moves never is. It takes the place of 25 Hz for generators or robots, which decision 8 allows and which isn't needed |
 | 14 | 2026-12-26 | AGREED | Shots are drawn over everything. The ST draws generators and explosions over them, for the pass or so that they touch |
 | 15 | 2026-12-26 | AGREED | The rules are exactly the ST's: its faults, its cheat, and high scores that go at switch-off. But level 42 runs at 50 passes a second, where the ST slows to about 44 (Tom) |

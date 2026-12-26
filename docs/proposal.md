@@ -70,15 +70,17 @@ of its own colour is left out, which keeps the lines clean.
 In all four, robots still differ by level with no change of palette. Each of the 7 kinds has pictures of its own, so each is
 converted its own way: cyan for the ST's grey, cyan shading to blue for its green, red, and dark blue for its near-black.
 
-## 4. Sound (decision 10)
+## 4. Sound (decisions 10 and 21)
 
 The ST has 28.9K of samples at 4.8 kHz. Playing them here would take a bank and *estimate* a fifth of the processor. Instead
-each of the 10 is fitted to the sound chip, a fiftieth of a second at a time, by `tools/sounds.py`: 1,575 bytes. It's a
-first draft, for Tom's ears. This records each of the ST's and then ours: `.venv/bin/python tools/sounds.py sounds.wav`.
+each of the 10 is fitted to the sound chip, a fiftieth of a second at a time, by `tools/sounds.py`: 1,575 bytes. They
+sound good on a Master (Tom), and haven't been heard beside the ST's yet. This records each of the ST's and then ours:
+`.venv/bin/python tools/sounds.py build/sounds.wav`.
 
-## 5. The rest (decisions 11 and 12)
+## 5. The rest (decisions 11, 12, 18, 19 and 23)
 
-- **Controls**: the ST's is a joystick, 8 ways and fire. Keys Z, X, : and /, RETURN to fire; an analogue joystick too.
+- **Controls**: the ST's is a joystick, 8 ways and fire. Keys Z, X, : and /, RETURN to fire; an analogue joystick too. ESCAPE
+  gives up. A high score's name is typed.
 - **Nothing's loaded** once it runs: the levels, title, credits and high score pictures are all in memory.
 - **As the original**: 42 levels, then round again; its rules, timings and scores, and its cheat.
 
@@ -94,8 +96,8 @@ One layer at a time, each on the screen and checked before the next.
 | 3 | The player: keys, walking, walls | **done**: the same state as the ST's after every pass (`make allrules`) |
 | 4 | Robots, shots, generators, exits | **done**, likewise |
 | 5 | Title, status bar, high scores, game over | **done**: `make check-front` |
-| 6 | Sound | a first draft's in: `make check-sound`. **Done when Tom says it sounds right** |
-| 7 | Real machines, release | a Master 128 plays it well (Tom, 2026-12-26, commit a998a4c), and its titles look good there (a33300b); a Model B's to try |
+| 6 | Sound | **done**: `make check-sound`, and it sounds good to Tom, though not yet beside the ST's |
+| 7 | Real machines, release | a Master 128 plays it well, and its titles and high scores look good there (Tom, 2026-12-26); a Model B's to try |
 
 Layers 3 and 4 are checked against the original itself: the same keys and random numbers given to both, and their
 variables compared every pass.
@@ -103,5 +105,4 @@ variables compared every pass.
 ## 7. What isn't known
 
 - Whether the sprites are as steady on a real Model B: that's only been checked in jsbeeb.
-- How it looks on a real monitor: blue on black especially, so the viewer is worth trying on one.
 - Whether any of this builds on Linux: nothing has been run there yet (`docs/building.md`).

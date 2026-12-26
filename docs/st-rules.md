@@ -42,5 +42,5 @@ gives a life, up to 9. The player starts with 4 to come. Robots and generators s
 
 ## Keys
 
-`Q` (capital) leaves the program, `q` gives up the game. Typing `bert presley` during play turns the cheat on: no lives lost, no
+The ST's; the port's are in decisions 18 and 23. `Q` (capital) leaves the program, `q` gives up the game. Typing `bert presley` during play turns the cheat on: no lives lost, no
 score, and `l` skips a level.
