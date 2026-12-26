@@ -12,8 +12,8 @@ The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with everything in:
 | **Bank 1**: sprites and their masks | 11,984 | 32 poses for the player: sideways, each has 4 steps. The masks are whole bytes, for speed |
 | Tiles, and tables | 4,400 | |
 | Free | 0 | |
-| **Bank 2**: the rules, status bar, titles and high scores | 11,136 | 6.2K of that is the titles' pictures, packed, and letters |
-| **Free** | **1,664** | and 3,584 more that only the loading uses, but for 180 or so that have the version |
+| **Bank 2**: the rules, status bar, titles and high scores | 11,124 | 6.2K of that is the titles' pictures, packed, and letters |
+| **Free** | **1,676** | and 3,584 more that only the loading uses, but for 180 or so that have the version |
 
 | Main RAM, `&0E00`-`&417F` | Bytes | |
 |---|---|---|

@@ -118,13 +118,13 @@ async function rest(model) {
     cpu.debugInstruction.add((pc) => { waits += pc === at.next_frame && peek("front") === 1; if (pc === at["main.stickread"]) ways = peek("stick") & 15; });
     while (waits < 20) await s.runFrames(1);        // (tools/boot_check.mjs has the first page, as it loads)
     page("credits");
-    // V: the version, at the bottom left, as the OS writes it, and nothing else changes
+    // V: the version, at the bottom left, in the OS's letters, white on red, and nothing else changes
     const version = async (what) => {
         const before = [...Array(16000).keys()].map((i) => cpu.peekmem(ScreenBase + i));
         [...Version].forEach((c, i) => {
             for (let line = 0; line < 8; line++) {
                 const bits = Font[(c.charCodeAt(0) - 32) * 8 + line], to = 24 * 640 + i * 16 + line;
-                before[to] = (bits >> 4) * 17, before[to + 8] = (bits & 15) * 17;
+                before[to] = 0xf0 | bits >> 4, before[to + 8] = 0xf0 | bits;
             }
         });
         hold(BBC.V, true), await s.runFrames(3), hold(BBC.V, false), await s.runFrames(2);

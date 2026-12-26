@@ -270,23 +270,21 @@ Typing = Letters+2
     RTS
 }
 
-\\ Show which build this is, at the bottom left, until the next page.
+\\ Show which build this is, at the bottom left, white on red, until the next page.
 
 .show_version
 {
     ZA_AUTO2 at                         ; local
-    ZA_AUTO1 half
     LDA #LO(ScreenBase+(ScreenRows-1)*RowBytes):STA at
     LDA #HI(ScreenBase+(ScreenRows-1)*RowBytes):STA at+1
     LDX #0
 .letterloop
     LDY #0
 .lineloop
-    LDA VersionBits,X:AND #&F0:STA half ; 4 pixels, in white: both bits of each
-    LSR A:LSR A:LSR A:LSR A:ORA half:STA (at),Y
+    LDA VersionBits,X                   ; 4 pixels: red, or with the low bit too, white
+    LSR A:LSR A:LSR A:LSR A:ORA #&F0:STA (at),Y
     TYA:ORA #8:TAY
-    LDA VersionBits,X:AND #15:STA half
-    ASL A:ASL A:ASL A:ASL A:ORA half:STA (at),Y
+    LDA VersionBits,X:ORA #&F0:STA (at),Y
     TYA:AND #7:TAY
     INX
     INY:CPY #8:BNE lineloop
