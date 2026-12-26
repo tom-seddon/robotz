@@ -55,7 +55,7 @@ Hatari is built without its macOS app, which needs a desktop session and so can'
 
 **It works on Linux**: on 2026-12-26, on Ubuntu 24.04 (x86-64, gcc 13.3, Python 3.12.3, Node 24.23), from a fresh clone of
 `port` too. Every hash is the same as an ARM Mac's, and `check`, `allrules` and `busiest` all pass. Nothing in it needed
-changing but the checks' time limits. Not tried: GitHub's own runners, Debian, ARM Linux, or clang.
+changing but the checks' time limits. GitHub's runners make the same disc. Not tried: Debian, ARM Linux, or clang.
 
 ### The first run
 
@@ -102,8 +102,8 @@ The zip and the disc in it are named by their commit, `robotz-YYYYMMDD-HHMM-xxxx
 
 **A push to the branch `ci-build` makes a release too**, of the same name: `git push origin port:ci-build`, when Tom asks for one.
 
-**It hasn't run on GitHub yet.** Its steps have been run by hand from a fresh clone, on 4 CPUs without Node: 35 seconds. The
-release step has only been run with a stand-in for `gh`. The repository's public, so its logs, artifacts and releases can be
-seen by anybody.
+It first ran on 2026-12-26, at `21b0dc9`: 21 seconds, and its zip was the same as one made here, byte for byte. **The release step
+hasn't run on GitHub yet**, only here with a stand-in for `gh`. The repository's public, so its logs, artifacts and releases can
+be seen by anybody.
 
 From nothing, the checks took 9 minutes on those 4 CPUs, most of it building Hatari and making the games they play.
