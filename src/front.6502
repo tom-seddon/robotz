@@ -73,6 +73,7 @@ ZA_AUTO1 pwas                           ; bit 7: P was down when last looked at
     JSR show_table
     LDA entering:BEQ entered
     JSR enter_name
+    LDA #0:STA entering                 ; or it's asked for each time the table comes round
 .entered
     LDX #225:LDY #1:JSR wait_fire:BCS start
     LDX #224:LDY #1:JSR wait_fire:BCC turn

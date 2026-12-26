@@ -118,10 +118,11 @@ async function rest(model) {
     while (waits < 100) await s.runFrames(1);
     page("credits");
     // the cursor: 16 frames in 32, where the next letter goes, and not once the name's done
-    let entry = 0;
+    let entry = 0, asked = 0, tables = 0;
     cpu.debugInstruction.add((pc) => {
         if (pc === at.titles && entry === 1) s.writeMemory(at.score, [0x91, 1]), entry = 2;     // 401: third
         if (pc === at["titles.entered"] && entry === 2) entry = 3;
+        asked += pc === at.enter_name, tables += pc === at["titles.entered"];
     });
     const cell = (i) => [10, 11].map((line) => 25 + 15 * 2 + line).map((y) => ScreenBase + (y >> 3) * 640 + (16 + 4 * i) * 8 + (y & 7))
         .every((a) => cpu.peekmem(a) === 0x70 && cpu.peekmem(a + 8) === 0xf0);
@@ -240,7 +241,14 @@ async function rest(model) {
     await tap("RETURN");
     expect("RETURN ends it", entry, 3);
     await cursor("once it's done", -1);
-    await s.runFrames(80);
+    // round the pages and back to the table, twice: it's only asked for once
+    const named = [...Array(24).keys()].map((i) => peek("Names", i)).join(), before = tables;
+    for (let i = 0; tables < before + 2 && i < 2200; i++) await s.runFrames(1);
+    await s.runFrames(20);
+    expect("names asked for, with the table shown twice more", `${asked}, ${tables - before}`, "1, 2");
+    await cursor("when the table's come round again", -1);
+    await tap("DELETE"), await tap("X");
+    expect("names once the table's come round again", [...Array(24).keys()].map((i) => peek("Names", i)).join(), named);
     await start((on) => hold(Keys.fire, on));
     expect("joystick, by the keys", peek("joystick"), 0);
     axes[0] = 0xffff;

@@ -54,6 +54,7 @@ The first line of every file in `src/` and `tools/` says what it's for. `src/rob
 - `STX` and `STA` don't set the flags.
 - The sound chip needs port A as outputs (`&FE43` = `&FF`) and the keyboard's latch at `&0B`; put both back after, or no key
   reads (`src/chip.6502`).
-- The joystick's ADC takes 4 ms a reading, so each axis is asked for well before it's read. It's at `&FEC0` on a B and
+- The joystick's ADC takes 4 ms a reading, so each axis is asked for well before it's read: across after down's read, and
+  down in `wait_frame`. Waiting twice without a `read_joystick` between swaps them. It's at `&FEC0` on a B and
   `&FE18` on a Master: `src/entry.6502` changes the code to suit, after the code's been copied into place.
 - The original only on TOS 1.04: EmuTOS slows it, and gave a wrong figure once.

@@ -12,14 +12,14 @@ The screen is 16,000 bytes, `&4180`-`&7FFF`. As built, with everything in:
 | **Bank 1**: sprites and their masks | 11,984 | 32 poses for the player: sideways, each has 4 steps. The masks are whole bytes, for speed |
 | Tiles, and tables | 4,400 | |
 | Free | 0 | |
-| **Bank 2**: the rules, status bar, titles and high scores | 11,046 | 6.2K of that is the titles' pictures, packed, and letters |
-| **Free** | **5,338** | |
+| **Bank 2**: the rules, status bar, titles and high scores | 11,050 | 6.2K of that is the titles' pictures, packed, and letters |
+| **Free** | **5,334** | |
 
 | Main RAM, `&0E00`-`&417F` | Bytes | |
 |---|---|---|
 | Code: levels, sprites, interrupts, the main loop, and the sounds | 5,900 | the sounds are here for the interrupt |
 | 42 level maps, the 7 kinds of robot, the status bar, all packed | 6,300 | |
-| **Free** | **941** | |
+| **Free** | **931** | |
 
 ## 2. The display, and speed (decisions 7 and 8, agreed)
 
