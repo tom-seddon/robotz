@@ -17,7 +17,7 @@ https://github.com/tom-seddon/robotz/releases
 Click the "Play it in your browser" link to do exactly that straight
 away, thanks to the excellent jsbeeb emulator.
 
-Downloa the zip file to play on your real BBC Micro or another
+Download the zip file to play on your real BBC Micro or another
 emulator. It contains a standard BBC Micro DFS .ssd disk image,
 bootable using SHIFT+BREAK.
 
