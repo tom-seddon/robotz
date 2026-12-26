@@ -10,7 +10,7 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 37 chec
 | jsbeeb: B with either DFS, Master | every check |
 | b2, b-em | not tried |
 | Building and checking on macOS (ARM) | works, from a fresh copy too |
-| GitHub's CI, on Linux | builds the disc at each push; hasn't made a release yet |
+| GitHub's CI, on Linux | builds the disc at each push, and has made a release, as a test |
 | Building and checking on Linux (x86-64) | works, from a fresh copy too, with the same discs as macOS |
 
 It's at https://github.com/tom-seddon/robotz, which is public. Work starts from `main`. `ci-build` is only for making
@@ -25,7 +25,7 @@ releases, and is only ever fast-forwarded to `main`.
 4. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18 and 23). Tom's been told of
    them all and hasn't objected.
 5. A README for the release's zip (Tom), which `tools/release.py` will need to put in.
-6. A release, when Tom asks: the CI part of `docs/building.md` says how.
+6. A real release, when Tom asks: the CI part of `docs/building.md` says how.
 
 ## Working with Tom
 

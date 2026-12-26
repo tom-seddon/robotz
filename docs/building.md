@@ -102,8 +102,8 @@ The zip and the disc in it are named by their commit, `robotz-YYYYMMDD-HHMM-xxxx
 
 **A push to the branch `ci-build` makes a release too**, of the same name: `git push origin main:ci-build`, when Tom asks for one.
 
-It first ran on 2026-12-26, at `21b0dc9`: 21 seconds, and its zip was the same as one made here, byte for byte. **The release step
-hasn't run on GitHub yet**, only here with a stand-in for `gh`. The repository's public, so its logs, artifacts and releases can
-be seen by anybody.
+It takes about 20 seconds, and its zips are the same as those made here, byte for byte. The first release, on 2026-12-26, was only
+a test: Tom's removing it, but its tag, `robotz-20261226-1742-63ac3`, stays. The repository's public, so its logs, artifacts and
+releases can be seen by anybody.
 
 From nothing, the checks took 9 minutes on those 4 CPUs, most of it building Hatari and making the games they play.
