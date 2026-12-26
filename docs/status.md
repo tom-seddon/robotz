@@ -10,7 +10,7 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 37 chec
 | jsbeeb: B with either DFS, Master | every check |
 | b2, b-em | not tried |
 | Building and checking on macOS (ARM) | works, from a fresh copy too |
-| GitHub's CI, on Linux | builds the disc at each push, and has made a release, as a test |
+| GitHub's CI, on Linux | builds and releases the disc at each push to `ci-build`, and only there; has made one release, as a test |
 | Building and checking on Linux (x86-64) | works, from a fresh copy too, with the same discs as macOS |
 
 It's at https://github.com/tom-seddon/robotz, which is public. Work starts from `main`. `ci-build` is only for making

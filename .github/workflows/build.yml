@@ -1,22 +1,17 @@
-# Build the game's disc, on Linux, at each push. That's all: `make check` is run before pushing (docs/building.md), and
-# needs Hatari and jsbeeb, which this doesn't.
+# Build the game's disc, on Linux, and make a release of it: at every push to the branch ci-build, whatever's changed, and
+# at no other. Fast-forward ci-build to main when a release is wanted. `make check` isn't run: that's done before pushing
+# (docs/building.md), and needs Hatari and jsbeeb, which this doesn't.
 #
-# `make release` puts the disc in a zip named by its commit, robotz-YYYYMMDD-HHMM-xxxxx.zip, the time in UTC. Every build
-# keeps that as an artifact. A push to the branch ci-build makes a release of it too, with the same name, as Super Sprint's
-# does: fast-forward ci-build when a release is wanted. Building a commit again replaces its release's zip.
+# `make release` puts the disc in a zip named by its commit, robotz-YYYYMMDD-HHMM-xxxxx.zip, the time in UTC. The release has
+# the same name, and the run keeps the zip as an artifact too. Running it again for a commit replaces its release's zip.
 name: Build
 
 on:
-  push:                                 # (no paths-ignore: it'd skip a release whose last commit is only notes)
-  workflow_dispatch:
+  push:
+    branches: [ci-build]                # (and no paths or paths-ignore, which can skip a push)
 
 permissions:
   contents: write                       # (the release and its tag)
-
-# A new push stops the last one's
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -52,7 +47,6 @@ jobs:
           archive: false                # (it's a zip already, and this keeps its name)
           if-no-files-found: error
       - name: Release it
-        if: github.ref == 'refs/heads/ci-build'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -93,14 +93,13 @@ make nothing but ask Ninja, and a fresh clone.
 
 ### CI
 
-`.github/workflows/build.yml` builds the game's disc on Ubuntu 24.04 at each push, and keeps it, zipped, as an artifact. **It doesn't run
-the checks** (decision 24): run `make -j2 check` before pushing. So it needs no Hatari or Node, and fetches only the two
-submodules that the disc does. A new push stops the last one's.
+**A push to the branch `ci-build` builds the game's disc and makes a release of it**, whatever's changed, and no other push starts
+anything (decision 26): `git push origin main:ci-build`, when Tom asks for one. `.github/workflows/build.yml` does it, on Ubuntu
+24.04. **It doesn't run the checks** (decision 24): run `make -j2 check` before pushing. So it needs no Hatari or Node, and
+fetches only the two submodules that the disc does.
 
 The zip and the disc in it are named by their commit, `robotz-YYYYMMDD-HHMM-xxxxx`: the time in UTC, then 5 digits of the hash
 (decision 25). `make release` (`tools/release.py`) makes the same here, in `dist/`, with an `m` on the end if the tree has changes.
-
-**A push to the branch `ci-build` makes a release too**, of the same name: `git push origin main:ci-build`, when Tom asks for one.
 
 It takes about 20 seconds, and its zips are the same as those made here, byte for byte. The first release, on 2026-12-26, was only
 a test: Tom's removing it, but its tag, `robotz-20261226-1742-63ac3`, stays. The repository's public, so its logs, artifacts and
