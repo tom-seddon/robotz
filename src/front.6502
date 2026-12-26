@@ -3,7 +3,9 @@
 Ranks = 8
 NameLetters = 3
 Letters = 27                            ; A to Z, and a space
-SpaceGlyph = 36                         ; Glyphs has A to Z, 0 to 9, and this
+SpaceGlyph = 36                         ; Glyphs has A to Z, 0 to 9, this, and the cursor
+CursorGlyph = 37
+NameColumn = 16
 
 SECTION Vars2
 .Names                                  ; by rank, from the best: each a letter from 0
@@ -12,11 +14,12 @@ SECTION Vars2
     SKIP Ranks
 .ScoreHi
     SKIP Ranks
+.WasDown                                ; by key that types: bit 7, it was down last frame
+    SKIP Typing
 ENDSECTION
 
 ZA_AUTO1 front                          ; 1: these are on the screen, with one palette all the way down
 ZA_AUTO1 held                           ; 1: fire's been down since it was last used
-ZA_AUTO1 letter                         ; the one that's being picked
 ZA_AUTO1 typed                          ; how much of the cheat has been
 
 \\ The table there is to start with.
@@ -48,7 +51,7 @@ ZA_AUTO1 typed                          ; how much of the cheat has been
 
 .titles
 {
-    ZA_AUTO1 entering                   ; local: letters of a name still wanted
+    ZA_AUTO1 entering                   ; local: not 0, there's a name to type
 
     JSR display_off
     LDA #1:STA front
@@ -68,10 +71,7 @@ ZA_AUTO1 typed                          ; how much of the cheat has been
     LDA #0:STA score:STA score+1
     JSR show_table
     LDA entering:BEQ entered
-.enterloop
-    JSR enter_letter
-    INC name
-    DEC entering:BNE enterloop
+    JSR enter_name
 .entered
     LDX #225:LDY #1:JSR wait_fire:BCS start
     LDX #224:LDY #1:JSR wait_fire:BCC turn
@@ -106,7 +106,7 @@ ZA_AUTO1 typed                          ; how much of the cheat has been
 \\ Put the score in the table, if it's better than one there.
 \\
 \\ Outputs:
-\\     A: letters wanted for its name, or 0 if it isn't. Z set likewise
+\\     A: not 0 if it is, and its name's to be typed. Z set likewise
 \\     rank: its row
 \\     name: where its name is in Names, all spaces for now
 
@@ -144,41 +144,80 @@ ZA_AUTO1 typed                          ; how much of the cheat has been
     LDA #NameLetters
     RTS
 }
-ZA_AUTO1 rank, name                     ; the row to draw, and where in Names there's a letter to pick
+ZA_AUTO1 rank, name                     ; the row to draw, and where in Names the new one is
 
-\\ Pick a letter: left and right go through them, 8 a second, and fire takes one.
+\\ Type a name: up to three letters or spaces. DELETE takes the last back, and RETURN's the end, once there's one. The ST has
+\\ them picked with the joystick. A key counts when it goes down, so one can go down before the last comes up, and those down
+\\ from the game don't count till they've been let go.
+\\
+\\ Inputs:
+\\     rank: its row
+\\     name: where it is in Names, all spaces
 
-.enter_letter
+.enter_name
 {
-    ZA_AUTO1 frames                     ; local
-.loop
-    LDX name:LDA letter:STA Names,X
+    ZA_AUTO1 count, frames              ; local: letters so far, and frames since a key
+    LDX #Typing-1:LDA #&80
+.downloop
+    STA WasDown,X
+    DEX:BPL downloop
+    LDA #0:STA count
+.shown
+    LDA #0:STA frames
     JSR draw_name
-    LDA #6:STA frames
-.waitloop
+    LDA #SpaceGlyph:JSR draw_glyph      ; the cursor's place after the last letter
+.loop
+    LDA frames:AND #15:BNE @+           ; it's on for 16 frames, and then off for 16
+    LDA count:ASL A:ASL A:ADC #NameColumn:STA col0 ; (C clear)
+    LDA frames:AND #16:EOR #16          ; C: on
+    CMP #16
+    LDA #SpaceGlyph:ADC #0
+    ASSERT CursorGlyph == SpaceGlyph+1
+    JSR draw_glyph
+.@
     JSR next_frame
-    DEC frames:BNE waitloop
-    JSR read_stick
-    LDX letter
-    LDA stick:AND #Left:BEQ @+
-    DEX:BPL @+
-    LDX #Letters-1
+    INC frames
+    LDA driven:BNE done
+    LDX #Typing-1
+.keyloop
+    LDA Keys,X:JSR key
+    LDY WasDown,X:STA WasDown,X:BMI @+  ; (Y's: it was down before)
+    TAY:BMI pressed
 .@
-    LDA stick:AND #Right:BEQ @+
-    INX:CPX #Letters:BNE @+
-    LDX #0
-.@
-    STX letter
-    LDA stick:BMI fire
-    LDA #0:STA held
-    LDA driven:BEQ loop
+    DEX:BPL keyloop
+    BMI loop                            ; (always)
+    ZA_UNREACHABLE
+
+.pressed
+    LDA count
+    CPX #DeleteKey:BEQ delete:BCS return
+    CMP #NameLetters:BCS loop           ; full
+    ADC name:TAY                        ; (C clear)
+    TXA:STA Names,Y                     ; its number's the letter's
+    INC count:BNE shown                 ; (always)
+    ZA_UNREACHABLE
+.delete
+    TAY:BEQ loop
+    DEC count
+    CLC:ADC name:TAY
+    LDA #Letters-1:STA Names-1,Y
+    BNE shown                           ; (always)
+    ZA_UNREACHABLE
+.return
+    TAY:BEQ loop
+.done
+    JSR draw_name
+    LDA #SpaceGlyph:JSR draw_glyph
+    LDA #1:STA held                     ; RETURN starts a game too, once it's been let go
     RTS
-.fire
-    LDA held:BNE loop
-    INC held
-    LDA #0:STA letter
-    RTS
+
+.Keys                                   ; A to Z, SPACE, DELETE, RETURN
+    EQUB &41, &64, &52, &32, &22, &43, &53, &54, &25, &45, &46, &56, &65, &55, &36, &37, &10, &33, &51, &23, &35, &63, &21
+    EQUB &42, &44, &61, &62, &59, &49
+    ASSERT * - Keys == Typing, "a key for each"
 }
+DeleteKey = Letters
+Typing = Letters+2
 
 \\ Wait for fire.
 \\
@@ -279,7 +318,7 @@ ZA_AUTO1 rank, name                     ; the row to draw, and where in Names th
 {
     ZA_AUTO1 count                      ; local
     LDA rank:ASL A:ADC rank:TAX         ; (C clear)
-    LDA #16:STA col0
+    LDA #NameColumn:STA col0
     LDA #NameLetters:STA count
 .loop
     LDA Names,X:CMP #Letters-1:BCC @+
@@ -322,7 +361,7 @@ ZA_AUTO1 rank, name                     ; the row to draw, and where in Names th
     ZA_AUTO1 line, ink, bits, save      ; local
     STX save
     STA glyph:LDX #0:STX glyph+1        ; 24 bytes each
-    ASL A:CLC:ADC glyph                 ; (up to 108)
+    ASL A:CLC:ADC glyph                 ; (up to 111)
     ASL A:ROL glyph+1:ASL A:ROL glyph+1:ASL A:ROL glyph+1
     CLC:ADC #LO(Glyphs):STA glyph
     LDA glyph+1:ADC #HI(Glyphs):STA glyph+1

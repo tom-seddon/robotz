@@ -153,7 +153,7 @@ def digit(original, font, n):
 
 
 def front(original, packer, where):
-    """The titles' pictures, packed as the screen has them, and the high scores' letters."""
+    """The titles' pictures, packed as the screen has them, and the high scores' letters and cursor."""
     def screen(picture, above=0):
         lines = np.zeros((-(-(above + len(picture)) // 8) * 8, 320), int)
         lines[above:above + len(picture)] = picture
@@ -164,7 +164,9 @@ def front(original, packer, where):
     for name, picture, above in (('title', title, 0), ('credits', changed, 0), ('head', head, 0), ('foot', foot, 4)):
         (where / f'{name}.bin').write_bytes(pack(packer, screen(picture, above)))
     glyphs = np.stack([original.picture(stgfx.ScoresFonts[0] + 96 * i, 16, 12) for i in range(37)]) > 0
-    (where / 'glyphs.bin').write_bytes(np.packbits(glyphs, axis=2).tobytes())
+    cursor = np.zeros((1, 12, 16), bool)
+    cursor[:, 10:, 1:15] = True
+    (where / 'glyphs.bin').write_bytes(np.packbits(np.concatenate([glyphs, cursor]), axis=2).tobytes())
     (where / 'inks.bin').write_bytes(mode1(np.repeat(titles.Inks.reshape(-1, 1), 4, axis=1)).tobytes())
 
 

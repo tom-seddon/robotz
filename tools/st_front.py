@@ -4,7 +4,8 @@ Usage: st_front.py OUT      OUT is JSON
 
 Each run is a chain of games that ended with some score. For each, the ST's code goes from the end of the game to the start
 of the next, with a stick that's made up beforehand, and its high scores are noted at every frame it waits for. Its pages
-are here too, as tools/titles.py makes them.
+are here too, as tools/titles.py makes them. The ST's names are picked with the stick and the port's are typed, so `entry` says how
+many frames that took, at the start.
 """
 import base64
 import json
@@ -21,8 +22,9 @@ from st_rules import Joystick, Return, Score, Title, Game
 
 Start = 0x108D2                                             # a new game
 Waits = {0x102E6, 0x1033A, 0x103E0, 0x103E8, 0x103F0, 0x103F8, 0x10400, 0x10408, 0x104C6}
+Entry = {0x103E0, 0x103E8, 0x103F0, 0x103F8, 0x10400, 0x10408}      # those while a name's picked
 Drawn = (0x10DA6, 0x10DD4, 0x10DF0, 0x10E0C, 0x127BE)       # the titles' pictures and letters
-Names, Scores, Letter, Held = 0x16024, 0x16048, 0x1601E, 0x16022
+Names, Scores = 0x16024, 0x16048
 Left, Right, Fire = 4, 8, 128
 
 
@@ -41,20 +43,21 @@ class Front(Game):
         super().trap(cpu, number, _)
         if pc in Waits:
             self.notes.append(self.table())
+            self.entry += pc in Entry
             n = len(self.notes) - 1
             self.used.append(self.sticks[n] if n < len(self.sticks) else Fire * (n % 4 == 3))
             cpu.mem_write(Joystick, bytes([self.used[-1]]))
 
     def table(self):
         names = b''.join(bytes(self.cpu.mem_read(Names + 4 * i, 3)) for i in range(8))
-        return [26 if c == 32 else c - 65 for c in names] + [self.get(Scores + 2 * i) for i in range(8)] + [self.get(Letter, 4)]
+        return [26 if c == 32 else c - 65 for c in names] + [self.get(Scores + 2 * i) for i in range(8)]
 
     def ended(self, score, sticks):
-        self.notes, self.used, self.sticks, self.pc = [], [], sticks, Title
+        self.notes, self.used, self.sticks, self.pc, self.entry = [], [], sticks, Title, 0
         self.put(Score, score)
         self.run()
         changes = [[n, note] for n, note in enumerate(self.notes) if not n or note != self.notes[n - 1]]
-        return dict(score=score, sticks=self.used, table=changes)
+        return dict(score=score, sticks=self.used, table=changes, entry=self.entry)
 
 
 def sticks(rng, long):
@@ -84,7 +87,7 @@ def main():
         json.dump(dict(runs=runs, pages=pages()), f)
     ends = [e for r in runs for e in r['ends']]
     print(f'{len(ends)} games ended, {sum(len(e["sticks"]) for e in ends)} frames of titles, '
-          f'{sum(e["table"][0][1][:24].count(26) > 0 for e in ends)} with a name to enter')
+          f'{sum(e["entry"] > 0 for e in ends)} with a name to enter')
 
 
 if __name__ == '__main__':

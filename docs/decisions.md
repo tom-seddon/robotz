@@ -27,3 +27,4 @@ are for Tom to confirm or change. `docs/proposal.md` has the reasons.
 | 20 | 2026-12-26 | TAKEN | The game doesn't stop for the frame or two that the ST needs for some passes, as when the score changes |
 | 21 | 2026-12-26 | TAKEN | Each sound is fitted by a program, not by ear: two tones and noise, or a tone and the chip's low buzz. Sounds 7 and 8 have the buzz (8 is never played) |
 | 22 | 2026-12-26 | TAKEN | A sound plays on while a level loads (a fifth of a second), as the ST's do |
+| 23 | 2026-12-26 | AGREED | A high score's name is typed, where the ST has it picked with the joystick: up to three letters, DELETE, and RETURN to end it, which is still wanted after the third (Tom). A flashing underline shows where the next goes. SPACE is a character, as on the ST; RETURN does nothing until there's one; and a key held from the game doesn't count until it's let go (TAKEN) |
