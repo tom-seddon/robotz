@@ -64,5 +64,5 @@ Shoot rifle: RETURN
 Pause game: P
 Quit to title screen: ESCAPE
 
-(Once game has loaded, Press V on title
+(Once game has loaded, press V on title
 screen to see the build version.)
