@@ -54,8 +54,8 @@ Hatari is built without its macOS app, which needs a desktop session and so can'
 
 **It hasn't been run on Linux yet.** What's been checked, on an ARM Mac: every pinned Python package has x86-64 and ARM Linux
 wheels for 3.12 and 3.14; the npm lockfile has the Linux packages; `tools/hatari.sh` runs under dash; every file that's included
-is named in the case it has on disc; the submodules' commits are all public; and a fresh copy builds the same disc byte for
-byte. Baron's own CI builds it on Ubuntu, with clang; ours uses whatever `cc` is.
+is named in the case it has on disc; the submodules' commits are all public; and a fresh clone passes every step
+below, with the same hashes. Baron's own CI builds it on Ubuntu, with clang; ours uses whatever `cc` is.
 
 ### The first run
 

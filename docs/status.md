@@ -13,7 +13,8 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 37 chec
 | Building and checking on Linux | **not tried** |
 
 `main` is far behind: it has only the original's files. `port` hasn't been merged or pushed, and there's no GitHub repository
-for it yet.
+for it yet. It goes between Tom's machines as one file, `git bundle create build/robotz.bundle port main`, which `git clone -b
+port` and `git pull` take as they would a repository. Commit on `port` wherever the work is, on one machine at a time.
 
 ## What's next
 
