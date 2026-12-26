@@ -95,7 +95,7 @@ One layer at a time, each on the screen and checked before the next.
 | 4 | Robots, shots, generators, exits | **done**, likewise |
 | 5 | Title, status bar, high scores, game over | **done**: `make check-front` |
 | 6 | Sound | a first draft's in: `make check-sound`. **Done when Tom says it sounds right** |
-| 7 | Real machines, release | a Master 128 plays it well (Tom, 2026-12-26, commit a998a4c); a Model B's to try |
+| 7 | Real machines, release | a Master 128 plays it well (Tom, 2026-12-26, commit a998a4c), and its titles look good there (a33300b); a Model B's to try |
 
 Layers 3 and 4 are checked against the original itself: the same keys and random numbers given to both, and their
 variables compared every pass.
