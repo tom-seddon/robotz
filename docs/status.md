@@ -10,11 +10,11 @@ analogue joystick, at 50 passes a second. `make check` passes all of its 38 chec
 | jsbeeb: B with either DFS, Master | every check |
 | b2, b-em | not tried |
 | Building and checking on macOS (ARM) | works, from a fresh copy too |
-| GitHub's CI, on Linux | builds and releases the disc at each push to `ci-build`, and only there; has made one release, as a test |
+| GitHub's CI, on Linux | builds and releases the disc at each push to `ci-build`, and only there. The releases are what `README.md` sends people to |
 | Building and checking on Linux (x86-64) | works, from a fresh copy too, with the same discs as macOS |
 
 It's at https://github.com/tom-seddon/robotz, which is public. Work starts from `main`. `ci-build` is only for making
-releases, and is only ever fast-forwarded to `main`.
+releases, and is only ever fast-forwarded to `main`. `discs` is CI's own: leave it alone.
 
 ## What's next
 
@@ -23,7 +23,7 @@ releases, and is only ever fast-forwarded to `main`.
    ST's and then ours.
 3. Tom's word on what's still TAKEN in `docs/decisions.md` (16, 17, 20 to 22, and parts of 18, 23 and 27 to 29). Tom's been told of
    them all and hasn't objected.
-4. A real release, when Tom asks: the CI part of `docs/building.md` says how.
+4. Releases, when Tom asks: the CI part of `docs/building.md` says how.
 
 ## Working with Tom
 

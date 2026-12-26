@@ -3,8 +3,11 @@
 # (docs/building.md), and needs Hatari and jsbeeb, which this doesn't.
 #
 # `make release` puts the disc in a zip named by its commit, robotz-YYYYMMDD-HHMM-xxxxx.zip, the time in UTC. The release has
-# the same name, and only the files' SHA-256s under it. The run keeps the zip as an artifact too. Running it again for a
-# commit replaces its release's zip.
+# the same name, and under it only a link to play it in jsbeeb and the files' SHA-256s. The run keeps the zip as an artifact too.
+# Running it again for a commit replaces its release's zip.
+#
+# jsbeeb can't read a release's own files (GitHub doesn't let other sites' pages), so the link's to a copy of the disc on the
+# branch `discs`: tools/discs_branch.sh.
 name: Build
 
 on:
@@ -12,7 +15,10 @@ on:
     branches: [ci-build]                # (and no paths or paths-ignore, which can skip a push)
 
 permissions:
-  contents: write                       # (the release and its tag)
+  contents: write                       # (the release and its tag, and the branch discs)
+
+concurrency:
+  group: release                        # (one at a time, as each adds to discs)
 
 jobs:
   build:
@@ -47,12 +53,21 @@ jobs:
           path: dist/*.zip
           archive: false                # (it's a zip already, and this keeps its name)
           if-no-files-found: error
+      - name: Put the disc where jsbeeb can read it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          unzip -p "dist/$NAME.zip" "$NAME.ssd" > "build/$NAME.ssd"
+          tools/discs_branch.sh "https://github.com/$GITHUB_REPOSITORY.git" "$NAME" "build/$NAME.ssd"
       - name: Release it
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           {
+            echo "[Play it in your browser](https://bbc.xania.org/?disc1=github:$GITHUB_REPOSITORY@discs/$NAME.ssd&autoboot&model=Master)"
+            echo
             echo 'SHA-256:'
             echo
             echo '```'

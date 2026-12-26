@@ -104,6 +104,10 @@ fetches only the two submodules that the disc does.
 The zip and the disc in it are named by their commit, `robotz-YYYYMMDD-HHMM-xxxxx`: the time in UTC, then 5 digits of the hash
 (decision 25). `make release` (`tools/release.py`) makes the same here, in `dist/`, with an `m` on the end if the tree has changes.
 
+The release's page has a link to play it in jsbeeb. That reads the disc from the branch `discs`, which only CI writes to
+(`tools/discs_branch.sh`): `robotz.ssd` there is the latest, and each release has one by its name (decision 32). It shares no history
+with `main`, and is never merged. Discs stay there for good, even if the release is deleted.
+
 It takes about 20 seconds, and its zips are the same as those made here, byte for byte. The first release, on 2026-12-26, was only
 a test: Tom's removing it, but its tag, `robotz-20261226-1742-63ac3`, stays. The repository's public, so its logs, artifacts and
 releases can be seen by anybody.
