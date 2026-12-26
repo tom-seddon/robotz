@@ -33,6 +33,14 @@ export async function picture(session) {
     return { width: info.width, height: info.height, data };
 }
 
+// Go straight past the titles, whenever they come up, to a game.
+export function skipTitles(session, at) {
+    session.processor.debugInstruction.add((pc) => {
+        if (pc === at.titles) session.writeMemory(at.driven, [1]);
+        else if (pc === at.new_game) session.writeMemory(at.driven, [0]);
+    });
+}
+
 // Every label and zero-page variable in Baron's --symbols file.
 export function symbols(file) {
     const found = {};

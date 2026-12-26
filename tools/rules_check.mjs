@@ -8,7 +8,7 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { boot, symbols } from "./jsbeeb.mjs";
+import { boot, skipTitles, symbols } from "./jsbeeb.mjs";
 
 const Models = ["B-DFS1.2"], Parts = 12, Objects = 12, Shots = 8, Levels = 42, Disc = process.env.DISC || "build/robotz.ssd";
 const { names, games: every } = JSON.parse(readFileSync("build/game/rules.json"));
@@ -17,6 +17,7 @@ const place = Object.fromEntries(names.map((n, i) => [n, i]));
 
 async function part(model, share) {
     const s = await boot(model, Disc), at = symbols(process.env.SYMBOLS || "build/robotz.json"), cpu = s.processor;
+    skipTitles(s, at);
     const peek = (name, i = 0) => cpu.peekmem(at[name] + i), word = (name) => peek(name) + 256 * peek(name, 1);
     const poke = (name, ...values) => s.writeMemory(at[name], values);
     const list = (name, n) => [...Array(n).keys()].map((i) => peek(name, i));

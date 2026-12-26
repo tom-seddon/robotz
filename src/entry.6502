@@ -7,6 +7,8 @@
 
     LDA #143:LDX #12:LDY #255:JSR &FFF4 ; claim NMIs from the filing system
     LDA #140:LDX #0:JSR &FFF4           ; *TAPE: the DFS is done with
+    LDA #129:LDX #0:LDY #255:JSR &FFF4  ; which machine?
+    STX &102
     LDA #19:JSR &FFF4
     SEI
     CLD
@@ -40,6 +42,10 @@
     ZA_WIPE
     LDA &100:STA artbank                ; from !BOOT
     LDA &101:STA codebank
+    LDA &102:CMP #&FD:BNE @+
+    LDA #&19:STA read_across.result+1:STA read_joystick.result+1 ; a Master: its ADC's at &FE18
+    LDA #&18:STA read_across.start+1:STA read_joystick.start+1:STA read_joystick.status+1
+.@
 
     LDA #LO(irq):STA &204:LDA #HI(irq):STA &205
     LDA #2:STA &258                     ; BREAK clears memory

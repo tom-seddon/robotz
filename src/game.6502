@@ -5,11 +5,15 @@ ZA_AUTO1 driven                         ; 1: tools/sprite_check.mjs moves things
 ZA_AUTO1 wanted                         ; its level to show, or &FF
 ZA_AUTO1 passes                         ; passes drawn
 ZA_AUTO1 late                           ; and how many ran over their frame
+ZA_AUTO1 joystick                       ; 1: the joystick started this game, so it plays as well as the keys
 
 .main
 {
     LDA codebank:STA &FE30
     LDA #&FF:STA wanted
+    JSR reset_scores
+.title
+    JSR titles
     JSR new_game
 .newlevel
     JSR start_level
@@ -38,7 +42,8 @@ ZA_AUTO1 late                           ; and how many ran over their frame
     LDA finished:BNE levelover
     LDA dying:CMP #Dead:BEQ died
     JSR show_status
-    JMP passloop
+    JSR other_keys:BEQ passloop
+    LSR A:BCS quit
 
 .levelover
     JSR next_level
@@ -55,9 +60,10 @@ ZA_AUTO1 late                           ; and how many ran over their frame
     LDA lives:BEQ gameover
     DEC lives
     JMP newlevel
+.quit
+    LDA #0:STA score:STA score+1
 .gameover
-    JSR new_game
-    JMP newlevel
+    JMP title
 
 .drive
     LDA wanted:CMP #&FF:BEQ passloop
@@ -78,6 +84,9 @@ ZA_AUTO1 late                           ; and how many ran over their frame
 .waitloop
     LDA due:BEQ waitloop
     LDA #0:STA due
+    LDA joystick:BEQ @+
+    JSR read_across
+.@
     JMP sound_pass
 }
 
@@ -96,13 +105,19 @@ ZA_AUTO1 late                           ; and how many ran over their frame
 
 .read_stick
 {
+    LDA #0:STA stick
+    LDA joystick:BEQ @+
+    JSR read_joystick
+.@
     LDX #4
 .keyloop
     LDA Keys,X:JSR key                  ; (N: down)
-    ASL A:ROL stick
+    BPL @+
+    LDA stick:ORA Bits,X:STA stick
+.@
     DEX:BPL keyloop
-    LDA stick:AND #31
-    LSR A:TAX                           ; C set: fire
+    LDA stick
+    ASL A:LDA stick:AND #15:TAX         ; C set: fire
     LDA Sticks,X
     BCC @+
     ORA #Fire
@@ -110,8 +125,68 @@ ZA_AUTO1 late                           ; and how many ran over their frame
     STA stick
     RTS
 
-.Keys                                   ; RETURN, up, down, left, right
+.Keys
     EQUB &49, &48, &68, &61, &42        ; RETURN : / Z X
+.Bits
+    EQUB Fire, Up, Down, Left, Right
 .Sticks
     EQUB 0, 1, 2, 0, 4, 5, 6, 4, 8, 9, 10, 8, 0, 1, 2, 0
+}
+
+\\ How far across the joystick is, asked for by the last read_joystick. Ask how far down: that takes the ADC 4 ms.
+\\
+\\ Outputs:
+\\     X: preserved
+
+ZA_AUTO2 axes                           ; across and down, from 0, all the way right and down
+
+.read_across
+{
+.result
+    LDA &FEC1:STA axes                  ; high byte. entry.6502 makes these &FE18 and &FE19 on a Master
+    LDA #1
+.start
+    STA &FEC0                           ; 8 bits
+    RTS
+}
+
+\\ Read the joystick: its button, and which way it's well over. Port 1's.
+\\
+\\ Outputs:
+\\     stick
+
+.read_joystick
+{
+    LDX #0                              ; (so that it's never for ever: 4.4 ms)
+.waitloop
+.status
+    LDA &FEC0:BPL ready                 ; bit 7: it's still at it. Only when there was little to draw
+    NOP:NOP:NOP:NOP:NOP:NOP:NOP:NOP:NOP:NOP:NOP
+    DEX:BNE waitloop
+.ready
+.result
+    LDA &FEC1:STA axes+1
+    LDA #0
+.start
+    STA &FEC0
+    LDA &FE40:AND #&10:BNE @+           ; system VIA, port B: 0 if it's down
+    LDA #Fire:STA stick
+.@
+    LDX #1
+.loop
+    LDA axes,X
+    CMP #&40:BCS @+
+    LDA stick:ORA Low,X:STA stick
+.@
+    LDA axes,X
+    CMP #&C0:BCC @+
+    LDA stick:ORA High,X:STA stick
+.@
+    DEX:BPL loop
+    RTS
+
+.Low                                    ; across, down
+    EQUB Right, Down
+.High
+    EQUB Left, Up
 }

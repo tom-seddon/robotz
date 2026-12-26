@@ -1,0 +1,408 @@
+\\ front.6502 - the titles and the high scores, as the ST has them, and the keys that aren't for playing.
+
+Ranks = 8
+NameLetters = 3
+Letters = 27                            ; A to Z, and a space
+SpaceGlyph = 36                         ; Glyphs has A to Z, 0 to 9, and this
+
+SECTION Vars2
+.Names                                  ; by rank, from the best: each a letter from 0
+    SKIP Ranks*NameLetters
+.ScoreLo
+    SKIP Ranks
+.ScoreHi
+    SKIP Ranks
+ENDSECTION
+
+ZA_AUTO1 front                          ; 1: these are on the screen, with one palette all the way down
+ZA_AUTO1 held                           ; 1: fire's been down since it was last used
+ZA_AUTO1 letter                         ; the one that's being picked
+ZA_AUTO1 typed                          ; how much of the cheat has been
+
+\\ The table there is to start with.
+
+.reset_scores
+{
+    LDX #Ranks*2-1
+.scoreloop
+    LDA Scores,X:STA ScoreLo,X
+    DEX:BPL scoreloop
+    LDX #Ranks*NameLetters-1
+.nameloop
+    LDA First,X:SEC:SBC #65:STA Names,X
+    DEX:BPL nameloop
+    RTS
+
+.First
+    EQUS "ZITPBFDEBLIZGODJIPWUZSKW"
+.Scores
+    EQUB LO(500 - 50*(0..<Ranks)), HI(500 - 50*(0..<Ranks))
+    ASSERT ScoreHi == ScoreLo+Ranks, "they're copied as one"
+}
+
+\\ The titles and the table take turns until a game's started. The last game's score goes in the table first, if it's better
+\\ than one that's there.
+\\
+\\ Outputs:
+\\     joystick: 1 if that's what started it
+
+.titles
+{
+    ZA_AUTO1 entering                   ; local: letters of a name still wanted
+
+    JSR display_off
+    LDA #1:STA front
+    JSR insert_score:STA entering
+    BNE table
+.turn
+    JSR display_off
+    LDA #LO(TitlePicture):LDY #HI(TitlePicture):LDX #0:JSR show_picture
+    JSR display_on
+    LDX #50:LDY #1:JSR wait_fire:BCS start
+    LDA #LO(CreditsPicture):LDY #HI(CreditsPicture):LDX #4:JSR show_picture
+    LDA #SoundGenerator:JSR play
+    LDX #225:LDY #0:JSR wait_fire:BCS start ; 451 frames, in two goes
+    LDX #224:LDY #0:JSR wait_fire:BCS start
+
+.table
+    LDA #0:STA score:STA score+1
+    JSR show_table
+    LDA entering:BEQ entered
+.enterloop
+    JSR enter_letter
+    INC name
+    DEC entering:BNE enterloop
+.entered
+    LDX #225:LDY #1:JSR wait_fire:BCS start
+    LDX #224:LDY #1:JSR wait_fire:BCC turn
+.start
+    JSR display_off
+    LDA #0:STA front
+    RTS
+}
+
+\\ Draw the table, on its own screen.
+\\
+\\ Outputs:
+\\     rank: preserved
+
+.show_table
+{
+    JSR display_off
+    JSR clear_screen
+    LDA #LO(HeadPicture):LDY #HI(HeadPicture):LDX #0:JSR show_picture
+    LDA #LO(FootPicture):LDY #HI(FootPicture):LDX #20:JSR show_picture
+    LDA rank:PHA
+    LDA #Ranks-1:STA rank
+.rowloop
+    JSR draw_name
+    JSR draw_score
+    DEC rank:BPL rowloop
+    PLA:STA rank
+    JSR display_on
+    RTS
+}
+
+\\ Put the score in the table, if it's better than one there.
+\\
+\\ Outputs:
+\\     A: letters wanted for its name, or 0 if it isn't. Z set likewise
+\\     rank: its row
+\\     name: where its name is in Names, all spaces for now
+
+.insert_score
+{
+    LDX #0
+.rankloop
+    LDA ScoreLo,X:CMP score
+    LDA ScoreHi,X:SBC score+1:BCC better
+    INX:CPX #Ranks:BNE rankloop
+    LDA #0
+    RTS
+
+.better                                 ; than rank X: the rest move down one
+    STX rank
+    LDX #Ranks-1
+.moveloop
+    CPX rank:BEQ moved
+    LDA ScoreLo-1,X:STA ScoreLo,X
+    LDA ScoreHi-1,X:STA ScoreHi,X
+    DEX
+    JMP moveloop
+.moved
+    LDA score:STA ScoreLo,X:LDA score+1:STA ScoreHi,X
+    TXA:ASL A:ADC rank:STA name         ; (C clear)
+    LDX #(Ranks-1)*NameLetters
+.lettersloop
+    CPX name:BEQ lettersmoved
+    DEX
+    LDA Names,X:STA Names+NameLetters,X
+    JMP lettersloop
+.lettersmoved
+    LDA #Letters-1
+    STA Names,X:STA Names+1,X:STA Names+2,X
+    LDA #NameLetters
+    RTS
+}
+ZA_AUTO1 rank, name                     ; the row to draw, and where in Names there's a letter to pick
+
+\\ Pick a letter: left and right go through them, 8 a second, and fire takes one.
+
+.enter_letter
+{
+    ZA_AUTO1 frames                     ; local
+.loop
+    LDX name:LDA letter:STA Names,X
+    JSR draw_name
+    LDA #6:STA frames
+.waitloop
+    JSR next_frame
+    DEC frames:BNE waitloop
+    JSR read_stick
+    LDX letter
+    LDA stick:AND #Left:BEQ @+
+    DEX:BPL @+
+    LDX #Letters-1
+.@
+    LDA stick:AND #Right:BEQ @+
+    INX:CPX #Letters:BNE @+
+    LDX #0
+.@
+    STX letter
+    LDA stick:BMI fire
+    LDA #0:STA held
+    LDA driven:BEQ loop
+    RTS
+.fire
+    LDA held:BNE loop
+    INC held
+    LDA #0:STA letter
+    RTS
+}
+
+\\ Wait for fire.
+\\
+\\ Inputs:
+\\     X: frames, and there's one more
+\\     Y: 1 if it's to have been let go first
+\\
+\\ Outputs:
+\\     C set: it came
+\\     joystick: 1 if it was the joystick's
+
+.wait_fire
+{
+    ZA_AUTO1 frames, fresh              ; local
+    STX frames:STY fresh
+.loop
+    JSR next_frame
+    LDA driven:BNE fired
+    LDX #0
+    LDA &FE40:AND #&10:BNE @+           ; system VIA, port B: the joystick's button, 0 if it's down
+    INX
+.@
+    STX joystick
+    TXA:BNE fire
+    LDA #&49:JSR key:BMI fire           ; RETURN
+    LDA #&62:JSR key:BMI fire           ; SPACE
+    LDA #0:STA held
+.next
+    LDA frames:BEQ none
+    DEC frames
+    JMP loop
+.none
+    CLC
+    RTS
+.fire
+    LDA fresh:BEQ fired
+    LDA held:BNE next
+.fired
+    SEC
+    RTS
+}
+
+.display_off
+{
+    LDA #8:STA &FE00:LDA #&F0:STA &FE01 ; CRTC R8
+    RTS
+}
+
+\\ The display's back on, with the titles' palette.
+
+.display_on
+{
+    LDX #0
+.loop
+    LDA Palette,X:STA &FE21
+    INX:CPX #16:BNE loop
+    LDA #8:STA &FE00:LDA #&C0:STA &FE01
+    RTS
+
+.Palette                                ; logical 0 to 3: black, blue, red, white
+    EQUB &07, &17, &47, &57, &23, &33, &63, &73, &86, &96, &C6, &D6, &A0, &B0, &E0, &F0
+}
+
+.clear_screen
+{
+    ZA_AUTO2 at
+    LDA #LO(ScreenBase):STA at:LDA #HI(ScreenBase):STA at+1
+    LDY #0
+.loop
+    TYA:STA (at),Y
+    INC at:BNE loop
+    INC at+1:BPL loop
+    RTS
+}
+
+\\ Unpack a picture on to the screen.
+\\
+\\ Inputs:
+\\     A, Y: where it is, low and high
+\\     X: the character row it starts on
+
+.show_picture
+{
+    STA src:STY src+1
+    LDA RowLo,X:STA dst:LDA RowHi,X:STA dst+1
+    JMP unpack
+}
+
+\\ Draw a row's name, or its score.
+\\
+\\ Inputs:
+\\     rank
+\\
+\\ Outputs:
+\\     none
+
+.draw_name
+{
+    ZA_AUTO1 count                      ; local
+    LDA rank:ASL A:ADC rank:TAX         ; (C clear)
+    LDA #16:STA col0
+    LDA #NameLetters:STA count
+.loop
+    LDA Names,X:CMP #Letters-1:BCC @+
+    LDA #SpaceGlyph
+.@
+    JSR draw_glyph
+    INX
+    DEC count:BNE loop
+    RTS
+}
+
+.draw_score
+{
+    ZA_AUTO1 count                      ; local
+    LDX rank
+    LDA ScoreLo,X:STA number:LDA ScoreHi,X:STA number+1
+    LDA #44:STA col0
+    LDA #0:STA count
+.loop
+    LDY count:JSR take_digit
+    CLC:ADC #26:JSR draw_glyph
+    INC count:LDA count:CMP #5:BNE loop
+    RTS
+}
+
+\\ Draw a letter or digit, 16 pixels by 12 lines. The best score's a colour of its own.
+\\
+\\ Inputs:
+\\     A: which
+\\     rank
+\\     col0: its column
+\\
+\\ Outputs:
+\\     col0: the next's
+\\     X: preserved
+
+.draw_glyph
+{
+    ZA_AUTO2 glyph
+    ZA_AUTO1 line, ink, bits, save      ; local
+    STX save
+    STA glyph:LDX #0:STX glyph+1        ; 24 bytes each
+    ASL A:CLC:ADC glyph                 ; (up to 108)
+    ASL A:ROL glyph+1:ASL A:ROL glyph+1:ASL A:ROL glyph+1
+    CLC:ADC #LO(Glyphs):STA glyph
+    LDA glyph+1:ADC #HI(Glyphs):STA glyph+1
+    LDX rank:LDA Lines,X:STA y0
+    LDA #0:STA line
+.lineloop
+    JSR screen_address
+    LDA y0:AND #7:CLC:ADC rowat:STA rowat
+    LDA line:LDX rank:BEQ @+
+    CLC:ADC #12
+.@
+    TAX:LDA Inks,X:STA ink
+    LDA line:ASL A:TAY
+    LDA (glyph),Y:STA bits
+    INY:LDA (glyph),Y:PHA
+    LDA bits:LDY #0:JSR two
+    PLA:LDY #16:JSR two
+    INC y0
+    INC line:LDA line:CMP #12:BNE lineloop
+    LDA col0:CLC:ADC #4:STA col0
+    LDX save
+    RTS
+
+.two                                    ; A: 8 pixels. Y: how far along
+    STA bits
+    LSR A:LSR A:LSR A:LSR A:TAX
+    LDA Nibbles,X:AND ink:STA (rowat),Y
+    TYA:CLC:ADC #8:TAY
+    LDA bits:AND #15:TAX
+    LDA Nibbles,X:AND ink:STA (rowat),Y
+    RTS
+
+.Nibbles
+    EQUB (0..15)*17
+.Lines
+    EQUB 25 + 15*(0..<Ranks)
+}
+
+.Inks                                   ; the best's, by line, and then the others'
+    INCBIN "../build/game/inks.bin"
+.Glyphs
+    INCBIN "../build/game/glyphs.bin"
+.TitlePicture
+    INCBIN "../build/game/title.bin"
+.CreditsPicture
+    INCBIN "../build/game/credits.bin"
+.HeadPicture
+    INCBIN "../build/game/head.bin"
+.FootPicture
+    INCBIN "../build/game/foot.bin"
+
+\\ The keys that aren't for playing: Q or ESCAPE gives up. Typing the ST's words turns the cheat on; then L skips a level.
+\\
+\\ Outputs:
+\\     A: 0; 1, give up; 2, skip the level. Z set likewise
+
+.other_keys
+{
+    LDA #&10:JSR key:BMI quit           ; Q
+    LDA #&70:JSR key:BMI quit           ; ESCAPE
+    LDA cheat:BNE cheating
+    LDX typed
+    LDA Words,X:JSR key:BPL none
+    INC typed
+    CPX #WordsLength-1:BNE none
+    INC cheat
+.none
+    LDA #0
+    RTS
+.quit
+    LDA #1
+    RTS
+.cheating
+    LDA #&56:JSR key:BPL none           ; L
+.releaseloop
+    LDA #&56:JSR key:BMI releaseloop
+    LDA #2
+    RTS
+
+.Words                                  ; BERT PRESLEY
+    EQUB &64, &22, &33, &23, &62, &37, &33, &22, &51, &56, &22, &44
+}
+WordsLength = 12

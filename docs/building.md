@@ -5,6 +5,7 @@ git submodule update --init --recursive
 make                      # build/robotz.ssd, the game so far, and build/viewer.ssd, the palette viewer
 make tools                # Baron, Hatari, the Python packages and jsbeeb: make asks for each as it's needed anyway
 make -j2 check            # the original against our reading of it (Hatari), and the discs (jsbeeb): about 8 seconds
+make allrules             # 126 of the ST's games compared with ours, where check has 42, and 4 with Hatari: 35 seconds
 make busiest              # 120 more scenes with all there can be at once, for work on the sprites: about 15 seconds
 ```
 
@@ -25,8 +26,9 @@ PYTHON3 ?= /opt/local/bin/python3.14
 | SDL2 and zlib's headers, Perl | Hatari | `libsdl2-dev zlib1g-dev perl` | MacPorts or Homebrew for SDL2 |
 | Node 24.15 | jsbeeb | not in Ubuntu 24.04's: nodesource, or CI's setup-node | MacPorts or Homebrew |
 
-`build/robotz.ssd` starts with SHIFT+BREAK and needs a bank of sideways RAM. So far it only has things to look at: Z X : /
-walk, RETURN fires, SPACE is the next level.
+`build/robotz.ssd` starts with SHIFT+BREAK and needs 32K of sideways RAM, in any two banks. Z X : / walk and RETURN fires,
+or start the game with an analogue joystick's button to play with that. Q or ESCAPE gives up. For a high score, left and
+right pick a letter and fire takes it.
 
 **The disc needs neither Hatari nor Node**: the original's data comes from unpacking `ROBOTZ.TOS` in Unicorn. Those two
 are for the checks.

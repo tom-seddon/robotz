@@ -20,3 +20,8 @@ are for Tom to confirm or change. `docs/proposal.md` has the reasons.
 | 13 | 2026-12-26 | AGREED | What doesn't move may show its next picture a few passes late when a pass is full, so that what moves never is. It takes the place of 25 Hz for generators or robots, which decision 8 allows and which isn't needed |
 | 14 | 2026-12-26 | AGREED | Shots are drawn over everything. The ST draws generators and explosions over them, for the pass or so that they touch |
 | 15 | 2026-12-26 | AGREED | The rules are exactly the ST's: its faults, its cheat, and high scores that go at switch-off. But level 42 runs at 50 passes a second, where the ST slows to about 44 (Tom) |
+| 16 | 2026-12-26 | TAKEN | Two opposite keys at once count as neither. The ST's joystick can't do it, and its code would draw rubbish |
+| 17 | 2026-12-26 | TAKEN | The joystick plays only if its button started the game, so an unplugged one can't walk the player about. The keys always play |
+| 18 | 2026-12-26 | TAKEN | Q or ESCAPE gives up, and as on the ST the score's lost. The ST's other key, SHIFT+Q to leave for the desktop, isn't there: BREAK does that. SPACE starts a game too, as well as RETURN |
+| 19 | 2026-12-26 | TAKEN | The titles are in black, blue, red and white: the ST's purples run from blue to white, its oranges are red. Cyan for white was tried, and looked flat |
+| 20 | 2026-12-26 | TAKEN | The game doesn't stop for the frame or two that the ST needs for some passes, as when the score changes |

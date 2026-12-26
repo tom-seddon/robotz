@@ -10,7 +10,7 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { boot, symbols, Version } from "./jsbeeb.mjs";
+import { boot, skipTitles, symbols, Version } from "./jsbeeb.mjs";
 
 const Dir = process.env.SCENES || "build/game", Disc = process.env.DISC || "build/robotz.ssd";
 const ScreenBase = 0x4180, FieldBytes = 24 * 640, Levels = 42, Frame = 312 * 128;
@@ -57,6 +57,7 @@ function displayWrong(fb32, want) {
 
 async function part(model, share) {
     const s = await boot(model, Disc), at = symbols(process.env.SYMBOLS || "build/robotz.json"), cpu = s.processor;
+    skipTitles(s, at);
     const peek = (address) => cpu.peekmem(address), poke = (address, values) => s.writeMemory(address, values);
     const now = () => cpu.cycleSeconds * 2000000 + cpu.currentCycles;
     const result = { model, levels: 0, levelFaults: [], scenes: [] };

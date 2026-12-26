@@ -38,6 +38,7 @@ SECTION Code, org = &8000, load = &FFFF3000, filename = "CODE", guard = &C000
 INCLUDE "rules.6502"
 INCLUDE "status.6502"
 INCLUDE "sound.6502"
+INCLUDE "front.6502"
 INCLUDE "../build/game/ruletables.6502"
 .codeend
 ENDSECTION

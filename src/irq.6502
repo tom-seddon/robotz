@@ -20,7 +20,9 @@ ENDMACRO
 
     LDA &FE64                           ; user VIA: clears T1's flag
     LDA #&FF:STA &FE69                  ; T2, high: counts down from here, to time the drawing by
+    LDA front:BNE @+
     PALETTE 1, 3, 7                     ; red, yellow, white
+.@
     LDA #1:STA due
     LDA &FC
     RTI
@@ -29,7 +31,9 @@ ENDMACRO
     STA &FE4D
     LDA #LO(SplitTime):STA &FE64
     LDA #HI(SplitTime):STA &FE65
+    LDA front:BNE @+
     PALETTE 4, 1, 6                     ; blue, red, cyan
+.@
     INC vsyncs
     LDA &FC
     RTI

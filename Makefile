@@ -22,7 +22,7 @@ VENV = .venv/installed
 NPM = node_modules/installed
 IMAGE = build/st/image.bin
 
-.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules allrules busiest clean distclean always
+.PHONY: all tools baron hatari venv npm viewer sheets inventory speed check check-st check-beeb check-viewer check-sprites check-rules check-front allrules busiest clean distclean always
 .DELETE_ON_ERROR:
 
 all: build/robotz.ssd viewer
@@ -114,13 +114,15 @@ speed: $(IMAGE) $(HATARI) | $(VENV)
 check: check-st check-beeb
 check-st: $(IMAGE) $(HATARI) | $(VENV)
 	$(PY) tools/st_check.py
-check-beeb: check-viewer check-sprites check-rules
+check-beeb: check-viewer check-sprites check-rules check-front
 check-viewer: build/viewer.ssd | $(NPM)
 	node tools/viewer_check.mjs
 check-sprites: build/robotz.ssd $(GAME)/scenes.json | $(NPM)
 	node tools/sprite_check.mjs
 check-rules: build/robotz.ssd $(GAME)/rules.json | $(NPM)
 	node tools/rules_check.mjs
+check-front: build/robotz.ssd $(GAME)/front.json | $(NPM)
+	node tools/front_check.mjs
 allrules: build/robotz.ssd $(GAME)/rules.json $(HATARI) | $(NPM)
 	ALL=1 node tools/rules_check.mjs
 	$(PY) tools/st_rules.py HATARI
@@ -131,6 +133,8 @@ busiest: build/robotz.ssd $(GAME)/constants.6502 tools/scenes.py | $(NPM)
 # The games it plays, on the ST's own rules
 $(GAME)/rules.json: tools/st_rules.py tools/scenes.py tools/stgfx.py $(GAME)/constants.6502 $(IMAGE) | $(VENV)
 	$(PY) tools/st_rules.py $@
+$(GAME)/front.json: tools/st_front.py tools/st_rules.py tools/export.py tools/stgfx.py $(GAME)/constants.6502 $(IMAGE) | $(VENV)
+	$(PY) tools/st_front.py $@
 
 # The scenes it plays: recorded from the ST in Hatari, and made up
 $(GAME)/st.json: tools/scenes.py tools/st.py $(GAME)/constants.6502 $(IMAGE) $(HATARI) | $(VENV)
